@@ -137,7 +137,7 @@ function Choice({
         'flex cursor-pointer gap-3 rounded-2xl p-4 text-sm ring-1 ring-inset has-focus-visible:outline-2 has-focus-visible:outline-[var(--app-gold)]',
         checked
           ? 'bg-[var(--app-gold)]/6 ring-[var(--app-gold)]'
-          : 'bg-[var(--app-card)] ring-[var(--app-card-ring)] hover:bg-[var(--app-card-2)]/60',
+          : 'bg-[var(--app-card)] ring-[var(--app-card-ring)] hover:bg-white/4',
       )}
     >
       <input
@@ -544,7 +544,7 @@ export function CheckinFields({ draft, set }: FieldsProps) {
           onPick={() => setRules({})}
         />
         {rules.mode === 'personalizada' && (
-          <div className="grid gap-x-6 rounded-2xl bg-[var(--app-card-2)] p-4 sm:grid-cols-2">
+          <div className="grid gap-x-6 rounded-2xl bg-white/7 p-4 sm:grid-cols-2">
             <Field label="Lançar treinos de dias passados">
               <select
                 className={fieldClass}

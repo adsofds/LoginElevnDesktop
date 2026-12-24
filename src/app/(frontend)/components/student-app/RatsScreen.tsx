@@ -357,7 +357,7 @@ export function RatsScreen() {
               setSheet('checkin')
             }}
             className={cx(
-              'absolute right-5 z-20 grid size-15 place-items-center rounded-full bg-[var(--app-gold)] text-[#fff] shadow-[0_6px_18px_rgba(0,0,0,0.25)] active:scale-95',
+              'absolute right-5 z-20 grid size-15 place-items-center rounded-full [background:var(--app-cta-bg)] text-[var(--app-cta-fg)] shadow-[0_6px_18px_rgba(0,0,0,0.25)] active:scale-95',
               focusRing,
               session ? 'bottom-40' : 'bottom-26',
             )}
@@ -445,6 +445,7 @@ export function RatsScreen() {
           Os pontos dele saem do ranking. Não dá para desfazer.
         </p>
         <RatsButton
+          tone="danger"
           className="w-full"
           onClick={() => {
             if (!checkin) return

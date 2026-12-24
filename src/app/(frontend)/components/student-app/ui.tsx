@@ -83,20 +83,6 @@ export const appThemes: Record<AppThemeMode, React.CSSProperties> = {
 /** Dark theme, for screens that always stay dark (share studio, loading). */
 export const appTheme = appThemes.dark
 
-/** Neutral canvas and a single red accent for the Rats workspace. */
-export const ratsTheme = {
-  ...appThemes.light,
-  '--color-white': '#242424',
-  '--app-bg': '#f6f6f5',
-  '--app-card': '#ffffff',
-  '--app-card-2': '#eeeeec',
-  '--app-card-ring': '#dededb',
-  '--app-line': '#dededb',
-  '--app-gold': '#b72b21',
-  '--app-red': '#b72b21',
-  '--app-cta-bg': '#b72b21',
-} as React.CSSProperties
-
 export function ScreenHeader({
   title,
   onBack,

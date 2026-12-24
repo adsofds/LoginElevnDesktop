@@ -28,7 +28,6 @@ import { ShareStudio } from './ShareStudio'
 import {
   appTheme,
   appThemes,
-  ratsTheme,
   formatClock,
   SheetHostContext,
   type AppThemeMode,
@@ -656,7 +655,7 @@ export default function StudentApp({
       <SheetHostContext.Provider value={sheetHost}>
         <div
           ref={setSheetHost}
-          style={tab === 'rats' && !route ? ratsTheme : appThemes[themeMode]}
+          style={appThemes[themeMode]}
           className="relative flex h-full w-full flex-col overflow-clip bg-[var(--app-bg)] font-sans text-white antialiased [-webkit-tap-highlight-color:transparent]"
         >
           {/* Gold glow at the top, like the Smart Fit app */}
