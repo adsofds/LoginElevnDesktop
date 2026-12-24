@@ -84,6 +84,7 @@ export const internoTabs = [
   { id: 'agenda', label: 'Agenda', internal: 'updates' },
   { id: 'postagens', label: 'Postagens', internal: 'posts' },
   { id: 'formulario', label: 'Formulário', internal: 'forms' },
+  { id: 'elevn-rats', label: 'Elevn Rats', internal: 'rats' },
 ] as const
 
 export const clubTabs = [

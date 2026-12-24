@@ -16,6 +16,7 @@ const shortcuts: { group: string; items: Shortcut[] }[] = [
       { id: 'inicio', label: 'Início', hint: 'Semana, treino de hoje, adesão', tab: 'inicio' },
       { id: 'treino', label: 'Treino', hint: 'Plano A–D e histórico', tab: 'treino' },
       { id: 'dieta', label: 'Dieta', hint: 'Refeições, calorias e trocas', tab: 'dieta' },
+      { id: 'rats', label: 'Elevn Rats', hint: 'Desafios, check-ins e ranking', tab: 'rats' },
       { id: 'conta', label: 'Conta', hint: 'Plano, renovação e fotos', tab: 'conta' },
     ],
   },

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { dateKey, defaultRatsSettings, scoringLabels, type RatsSettings } from '@/lib/elevn-rats-demo'
 import type {
   ChallengeActivity,
   ClubTrack,
@@ -361,7 +362,7 @@ function ActivitiesEditor({
 
 export type ChallengeDraft = Omit<GymRatsChallenge, 'id' | 'participantsCount' | 'periodLabel'>
 
-const toInputDate = (iso?: string) => (iso ? iso.slice(0, 10) : '')
+const toInputDate = (iso?: string) => (iso ? dateKey(new Date(iso)) : '')
 
 export function ChallengeEditorSheet({
   open,
@@ -369,17 +370,21 @@ export function ChallengeEditorSheet({
   presets,
   onClose,
   onSave,
+  ratsSettings = false,
 }: {
   open: boolean
   challenge: GymRatsChallenge | null
   presets: { label: string; url: string }[]
   onClose: () => void
   onSave: (draft: ChallengeDraft) => void
+  ratsSettings?: boolean
 }) {
   const [draft, setDraft] = useState<ChallengeDraft | null>(null)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     if (!open) return
+    setSaveError('')
     if (challenge) {
       const { id: _id, participantsCount: _count, periodLabel: _label, ...rest } = challenge
       setDraft({ ...rest, activities: rest.activities.map((item) => ({ ...item })) })
@@ -403,6 +408,14 @@ export function ChallengeEditorSheet({
 
   const set = (patch: Partial<ChallengeDraft>) =>
     setDraft((current) => (current ? { ...current, ...patch } : current))
+  const config = draft?.settings ?? defaultRatsSettings
+  const setConfig = (patch: Partial<RatsSettings>) => set({ settings: { ...config, ...patch } })
+  const activitiesField = draft && (
+    <div className="border-t border-line pt-4">
+      <ActivitiesEditor value={draft.activities} onChange={(activities) => set({ activities })} />
+      {!draft.activities.length && <p className="mt-1 text-sm text-ink-3">Adicione pelo menos uma atividade.</p>}
+    </div>
+  )
 
   return (
     <FormSheet
@@ -410,12 +423,30 @@ export function ChallengeEditorSheet({
       onClose={onClose}
       width="w-[min(640px,100vw)]"
       title={challenge ? 'Editar desafio' : 'Novo desafio'}
-      description="Aberto a todos os alunos do app. As atividades e os pontos valem só para este desafio."
+      description={ratsSettings ? undefined : 'Aberto a todos os alunos do app. As atividades e os pontos valem só para este desafio.'}
       submitLabel={challenge ? 'Salvar desafio' : 'Criar desafio'}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!draft || !draft.title.trim() || draft.activities.length === 0) return
-        onSave({ ...draft, activities: draft.activities.filter((item) => item.name.trim()) })
+        if (!draft) return
+        const activities = draft.activities.filter((item) => item.name.trim())
+        if (!draft.title.trim() || !activities.length) {
+          setSaveError('Informe o nome do desafio e pelo menos uma atividade.')
+          return
+        }
+        if (!draft.startIso || !draft.endIso || draft.endIso < draft.startIso) {
+          setSaveError('A data de término deve ser igual ou posterior à data de início.')
+          return
+        }
+        if (ratsSettings && draft.settings?.inviteCode && !draft.settings.inviteCode.trim()) {
+          setSaveError('Use um código de convite válido ou deixe o campo vazio para abrir a participação.')
+          return
+        }
+        if (ratsSettings && (!Number.isInteger(config.backlogDays) || config.backlogDays < 0 || config.backlogDays > 30 ||
+          !Number.isInteger(config.dailyScoreLimit) || config.dailyScoreLimit < 0 || config.dailyScoreLimit > 100000)) {
+          setSaveError('Verifique os dias retroativos e o limite diário em Opções do desafio.')
+          return
+        }
+        onSave({ ...draft, title: draft.title.trim(), activities, ...(ratsSettings ? { settings: { ...config, inviteCode: config.inviteCode.trim() } } : {}) })
       }}
     >
       {draft && (
@@ -436,7 +467,7 @@ export function ChallengeEditorSheet({
                 required
                 value={toInputDate(draft.startIso)}
                 onChange={(event) =>
-                  set({ startIso: new Date(`${event.target.value}T00:00:00`).toISOString() })
+                  set({ startIso: event.target.value ? new Date(`${event.target.value}T00:00:00`).toISOString() : undefined })
                 }
                 className={field}
               />
@@ -447,7 +478,7 @@ export function ChallengeEditorSheet({
                 required
                 value={toInputDate(draft.endIso)}
                 onChange={(event) =>
-                  set({ endIso: new Date(`${event.target.value}T23:59:00`).toISOString() })
+                  set({ endIso: event.target.value ? new Date(`${event.target.value}T23:59:59.999`).toISOString() : undefined })
                 }
                 className={field}
               />
@@ -461,23 +492,40 @@ export function ChallengeEditorSheet({
               className={cx(field, 'h-auto resize-none py-2')}
             />
           </Label>
+          {ratsSettings && activitiesField}
+          <ChallengeOptions collapsed={ratsSettings}>
           <CoverPicker
             value={draft.coverUrl}
             onChange={(url) => set({ coverUrl: url })}
             presets={presets}
           />
 
-          <div className="border-t border-line pt-4">
-            <ActivitiesEditor
-              value={draft.activities}
-              onChange={(activities) => set({ activities })}
-            />
-            {draft.activities.length === 0 && (
-              <p className="mt-1 text-[11px] text-ink-3">
-                Para salvar, o desafio precisa de pelo menos uma atividade.
-              </p>
-            )}
-          </div>
+          {ratsSettings && (
+            <fieldset className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+              <legend className="pr-2 text-sm font-semibold">Participação e pontuação</legend>
+              <Label text="Modo de pontuação">
+                <select className={field} value={config.scoring}
+                  onChange={(event) => setConfig({ scoring: event.target.value as RatsSettings['scoring'] })}>
+                  {Object.entries(scoringLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </Label>
+              <Label text="Código de convite" hint="Em branco, qualquer aluno do protótipo pode entrar.">
+                <input className={field} maxLength={24} autoComplete="off" value={config.inviteCode}
+                  onChange={(event) => setConfig({ inviteCode: event.target.value })} />
+              </Label>
+              <Label text="Dias retroativos" hint="0 permite apenas check-ins do dia.">
+                <input className={field} type="number" min={0} max={30} value={config.backlogDays}
+                  onInvalid={(event) => { const details = event.currentTarget.closest('details'); if (details) details.open = true }}
+                  onChange={(event) => setConfig({ backlogDays: Number(event.target.value) })} />
+              </Label>
+              <Label text="Limite diário no ranking" hint="0 não limita. A unidade segue o modo escolhido.">
+                <input className={field} type="number" min={0} max={100000} value={config.dailyScoreLimit}
+                  onInvalid={(event) => { const details = event.currentTarget.closest('details'); if (details) details.open = true }}
+                  onChange={(event) => setConfig({ dailyScoreLimit: Number(event.target.value) })} />
+              </Label>
+            </fieldset>
+          )}
+          {!ratsSettings && activitiesField}
 
           <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
             {(['prizeFirst', 'prizeSecond', 'prizeThird'] as const).map((key, index) => (
@@ -499,9 +547,23 @@ export function ChallengeEditorSheet({
               className={cx(field, 'h-auto resize-none py-2')}
             />
           </Label>
+          </ChallengeOptions>
+          {saveError && <p role="alert" className="text-sm text-[var(--danger-fg)]">{saveError}</p>}
         </>
       )}
     </FormSheet>
+  )
+}
+
+function ChallengeOptions({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+  if (!collapsed) return <>{children}</>
+  return (
+    <details className="border-t border-line">
+      <summary className="min-h-11 cursor-pointer rounded py-3 text-sm font-semibold text-ink focus-visible:outline-2 focus-visible:outline-brand">
+        Opções do desafio
+      </summary>
+      <div className="space-y-4">{children}</div>
+    </details>
   )
 }
 
