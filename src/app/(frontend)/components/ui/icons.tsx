@@ -150,6 +150,12 @@ const paths: Record<string, ReactNode> = {
       <path d="m21 16-5-5-8 8" />
     </>
   ),
+  pin: (
+    <>
+      <path d="M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11Z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
   trophy: (
     <>
       <path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0V4Z" />

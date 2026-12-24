@@ -30,6 +30,13 @@ export const createActions = [
     icon: 'card',
     href: panelHref('/interno', { aba: 'trello', novo: 'cartao' }),
   },
+  {
+    id: 'grupo-rats',
+    label: 'Grupo do Elevn Rats',
+    description: 'Desafio ou clube com ranking',
+    icon: 'trophy',
+    href: panelHref('/elevn-rats', { novo: 'grupo' }),
+  },
 ] as const
 
 export type CreateIntent = (typeof createActions)[number]['id']

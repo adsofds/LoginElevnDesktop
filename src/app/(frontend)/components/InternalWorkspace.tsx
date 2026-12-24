@@ -7,7 +7,6 @@ import {
   type SiteFormSubmission,
 } from '@/lib/demo-internal'
 import { agendaTypeColor, demoAgenda, type AgendaType } from '@/lib/demo-agenda'
-import RatsAdmin from './rats/RatsAdmin'
 import LeadsSpreadsheet from './interno/LeadsSpreadsheet'
 import InternProgress from './interno/InternProgress'
 import WeekCalendar, { type CalendarAppointment } from './interno/WeekCalendar'
@@ -468,10 +467,6 @@ export default function InternalWorkspace({
   const [labelManagerOpen, setLabelManagerOpen] = useState(false)
   const [localSection, setLocalSection] = useState<InternalSection>(initialSection)
   const activeSection = section ?? localSection
-  const [ratsOpened, setRatsOpened] = useState(activeSection === 'rats')
-  useEffect(() => {
-    if (activeSection === 'rats') setRatsOpened(true)
-  }, [activeSection])
   const setActiveSection = (next: InternalSection) => {
     setLocalSection(next)
     onSectionChange?.(next)
@@ -1155,12 +1150,6 @@ export default function InternalWorkspace({
               : undefined,
         }))}
       />
-
-      {(ratsOpened || activeSection === 'rats') && (
-        <div hidden={activeSection !== 'rats'}>
-          <RatsAdmin />
-        </div>
-      )}
 
       {activeSection === 'forms' && (
         <LeadsSpreadsheet

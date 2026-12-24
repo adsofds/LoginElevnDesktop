@@ -239,6 +239,7 @@ export function seedRats() {
     featured.title = 'Agachamento com carga nova'
     featured.note = 'Subi 5 kg mantendo a técnica. Valeu a pena acordar cedo!'
     featured.photo = gym
+    featured.place = { name: 'Academia Ponta Negra', lat: -5.88, lng: -35.175 }
     featured.reactions = {
       '🔥': ['student-juliana', 'student-thiago', 'student-aline'],
       '💪': ['student-rafael'],
@@ -276,6 +277,7 @@ export function seedRats() {
         proof: 'camera',
         date: addDays(today, -ago),
         at: at(ago, ago === 0 ? '05:30' : `${String(7 + index).padStart(2, '0')}:1${personIndex}`),
+        place: running ? { name: 'Parque das Dunas', lat: -5.813, lng: -35.193 } : undefined,
         activities: running
           ? [{ activityId: 'corrida', km }]
           : [{ activityId: 'musculacao', minutes }],
