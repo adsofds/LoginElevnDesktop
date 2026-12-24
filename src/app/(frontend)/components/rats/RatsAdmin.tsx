@@ -24,7 +24,7 @@ import {
   unblock,
   useRats,
 } from '@/lib/rats/store'
-import { ratsTheme } from '../student-app/ui'
+import { appThemes } from '../student-app/ui'
 import { useTrail } from '../panel/PanelState'
 import { useUrlQuery } from '../panel/useUrlQuery'
 import { Button } from '../ui/Button'
@@ -126,7 +126,7 @@ export default function RatsAdmin() {
         </Button>
       </header>
       <div
-        style={ratsTheme}
+        style={appThemes.light}
         className="grid rounded-2xl bg-[var(--app-bg)] text-white ring-1 ring-[var(--app-card-ring)] lg:grid-cols-[280px_minmax(0,1fr)]"
       >
         <aside className="border-b border-[var(--app-line)] p-4 lg:border-r lg:border-b-0">
@@ -148,7 +148,7 @@ export default function RatsAdmin() {
                             focusRing,
                             current
                               ? 'bg-[var(--app-card)] ring-1 ring-[var(--app-card-ring)] ring-inset'
-                              : 'hover:bg-[var(--app-card-2)]',
+                              : 'hover:bg-white/7',
                           )}
                         >
                           <RatsPhoto src={item.cover} className="size-11 shrink-0 rounded-lg" />
@@ -162,7 +162,7 @@ export default function RatsAdmin() {
                           </span>
                           {item.requests.length > 0 && (
                             <span
-                              className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--app-gold)] px-1.5 text-xs font-semibold text-[#fff]"
+                              className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--app-gold)] px-1.5 text-xs font-semibold text-[var(--app-on-gold)]"
                               title="Pedidos para entrar"
                             >
                               {item.requests.length}
@@ -486,7 +486,7 @@ function GroupPanel({
               aria-controls={id}
               onClick={toggle}
               className={cx(
-                'grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-[var(--app-card-2)]',
+                'grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-white/7',
                 focusRing,
               )}
             >
@@ -525,6 +525,7 @@ function GroupPanel({
           </p>
           <div className="mt-3 flex gap-2">
             <RatsButton
+              tone="danger"
               onClick={() => {
                 deleteGroup(group.id)
                 onDeleted(group.name)
@@ -565,7 +566,7 @@ function GroupPanel({
           >
             {item.label}
             {item.count ? (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[var(--app-gold)] px-1 text-xs text-[#fff]">
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[var(--app-gold)] px-1 text-xs text-[var(--app-on-gold)]">
                 {item.count}
               </span>
             ) : null}
@@ -740,7 +741,7 @@ function Members({
                           aria-controls={id}
                           onClick={toggle}
                           className={cx(
-                            'grid size-11 cursor-pointer place-items-center rounded-lg hover:bg-[var(--app-card-2)]',
+                            'grid size-11 cursor-pointer place-items-center rounded-lg hover:bg-white/7',
                             focusRing,
                           )}
                         >

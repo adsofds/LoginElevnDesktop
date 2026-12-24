@@ -51,7 +51,8 @@ import { Icon } from '../ui/icons'
 
 /*
  * Pieces of Elevn Rats used by the student app and by the panel. Colors come from the
- * `ratsTheme` variables (--app-*), so both sides look the same.
+ * app theme variables (--app-*): the student's dark or light theme in the app, and the
+ * light one, which matches the admin, in the panel.
  */
 
 export const focusRing =
@@ -80,9 +81,11 @@ export const dayTitle = (key: string) => {
 }
 
 const buttonTones = {
-  primary: 'bg-[var(--app-gold)] text-[#fff] hover:brightness-90',
+  primary: '[background:var(--app-cta-bg)] text-[var(--app-cta-fg)] hover:brightness-110',
   secondary:
-    'bg-[var(--app-card)] text-white ring-1 ring-[var(--app-card-ring)] ring-inset hover:bg-[var(--app-card-2)]',
+    'bg-[var(--app-card)] text-white ring-1 ring-[var(--app-card-ring)] ring-inset hover:bg-white/7',
+  /** Only to confirm what can't be undone. */
+  danger: 'bg-[var(--app-red)] text-[var(--app-on-gold)] hover:brightness-110',
   quiet: 'text-[var(--app-gold)] hover:bg-[var(--app-gold)]/8',
 }
 export function RatsButton({
@@ -130,7 +133,7 @@ export function RatsAvatar({
     <span
       aria-hidden="true"
       className={cx(
-        'grid shrink-0 place-items-center rounded-full bg-[var(--app-card-2)] font-semibold text-white/80',
+        'grid shrink-0 place-items-center rounded-full bg-white/7 font-semibold text-white/80',
         className,
       )}
     >
@@ -152,9 +155,7 @@ export function RatsPhoto({
   const [failed, setFailed] = useState(false)
   if (!src || failed)
     return (
-      <span
-        className={cx('grid place-items-center bg-[var(--app-card-2)] text-white/40', className)}
-      >
+      <span className={cx('grid place-items-center bg-white/7 text-white/40', className)}>
         <Icon name="training" className="size-6" />
         {alt && <span className="sr-only">{alt}</span>}
       </span>
@@ -186,7 +187,7 @@ export function Segments<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-[var(--app-card-2)] p-1"
+      className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-white/7 p-1"
     >
       {items.map((item) => (
         <button
@@ -197,7 +198,9 @@ export function Segments<T extends string>({
           className={cx(
             'min-h-9 cursor-pointer rounded-lg px-3 text-sm font-semibold',
             focusRing,
-            value === item.id ? 'bg-[var(--app-card)] text-white shadow-sm' : 'text-white/70',
+            value === item.id
+              ? 'bg-white text-[var(--app-on-fg)]'
+              : 'text-white/70 hover:text-white',
           )}
         >
           {item.label}
@@ -354,7 +357,7 @@ export function CheckinList({
                       data-checkin={item.id}
                       onClick={() => onOpen(item.id)}
                       className={cx(
-                        'flex w-full cursor-pointer items-center gap-3 p-3 text-left hover:bg-[var(--app-card-2)]/60',
+                        'flex w-full cursor-pointer items-center gap-3 p-3 text-left hover:bg-white/4',
                         focusRing,
                         '-outline-offset-2',
                       )}
@@ -573,7 +576,7 @@ export function CheckinDetail({
                   focusRing,
                   mine
                     ? 'bg-[var(--app-gold)]/10 ring-[var(--app-gold)]'
-                    : 'bg-[var(--app-card)] ring-[var(--app-card-ring)] hover:bg-[var(--app-card-2)]',
+                    : 'bg-[var(--app-card)] ring-[var(--app-card-ring)] hover:bg-white/7',
                 )}
               >
                 {emoji}
@@ -720,7 +723,7 @@ export function IconButton({
       title={label}
       onClick={onClick}
       className={cx(
-        'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white/60 hover:bg-[var(--app-card-2)] hover:text-white',
+        'grid size-9 shrink-0 cursor-pointer place-items-center rounded-lg text-white/60 hover:bg-white/7 hover:text-white',
         focusRing,
       )}
     >
@@ -793,7 +796,7 @@ export function RankingView({
               disabled={!hasPrevious}
               onClick={() => setOffset(offset - 1)}
               className={cx(
-                'grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-[var(--app-card-2)] disabled:cursor-default disabled:opacity-30',
+                'grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-white/7 disabled:cursor-default disabled:opacity-30',
                 focusRing,
               )}
             >
@@ -813,7 +816,7 @@ export function RankingView({
               disabled={offset === 0}
               onClick={() => setOffset(offset + 1)}
               className={cx(
-                'grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-[var(--app-card-2)] disabled:cursor-default disabled:opacity-30',
+                'grid size-11 cursor-pointer place-items-center rounded-xl hover:bg-white/7 disabled:cursor-default disabled:opacity-30',
                 focusRing,
               )}
             >
@@ -871,7 +874,7 @@ function RankLine({
       type="button"
       onClick={onClick}
       className={cx(
-        'flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-sm hover:bg-[var(--app-card-2)]/60',
+        'flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left text-sm hover:bg-white/4',
         focusRing,
         '-outline-offset-2',
         mine && 'bg-[var(--app-gold)]/8',
@@ -1123,7 +1126,7 @@ export function MemberProfile({
             disabled={addDays(month.from, -1) < group.start}
             onClick={() => setOffset(offset - 1)}
             className={cx(
-              'grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-[var(--app-card-2)] disabled:opacity-30',
+              'grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-white/7 disabled:opacity-30',
               focusRing,
             )}
           >
@@ -1138,7 +1141,7 @@ export function MemberProfile({
             disabled={offset === 0}
             onClick={() => setOffset(offset + 1)}
             className={cx(
-              'grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-[var(--app-card-2)] disabled:opacity-30',
+              'grid size-9 cursor-pointer place-items-center rounded-lg hover:bg-white/7 disabled:opacity-30',
               focusRing,
             )}
           >
@@ -1164,7 +1167,7 @@ export function MemberProfile({
                 className={cx(
                   'mx-auto grid size-9 place-items-center rounded-full',
                   done
-                    ? 'bg-[var(--app-gold)] font-semibold text-[#fff]'
+                    ? 'bg-[var(--app-gold)] font-semibold text-[var(--app-on-gold)]'
                     : key > today
                       ? 'text-white/40'
                       : 'text-white/80',
@@ -1235,7 +1238,7 @@ export function ChatView({
                       className={cx(
                         'max-w-[78%] rounded-2xl px-3.5 py-2 text-sm [overflow-wrap:anywhere]',
                         mine
-                          ? 'bg-[var(--app-gold)] text-[#fff]'
+                          ? 'bg-[var(--app-gold)] text-[var(--app-on-gold)]'
                           : 'bg-[var(--app-card)] ring-1 ring-[var(--app-card-ring)] ring-inset',
                       )}
                     >
@@ -1244,7 +1247,7 @@ export function ChatView({
                       <p
                         className={cx(
                           'text-right text-xs',
-                          mine ? 'text-[#fff]/85' : 'text-white/70',
+                          mine ? 'text-[var(--app-on-gold)]/85' : 'text-white/70',
                         )}
                       >
                         {formatTime(item.at)}
@@ -1417,7 +1420,7 @@ export function InviteBox({ group }: { group: RatsGroup }) {
           target="_blank"
           rel="noreferrer"
           className={cx(
-            'inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--app-gold)] px-4 text-sm font-semibold text-[#fff] hover:brightness-90',
+            'inline-flex min-h-11 items-center justify-center rounded-xl [background:var(--app-cta-bg)] px-4 text-sm font-semibold text-[var(--app-cta-fg)] hover:brightness-110',
             focusRing,
           )}
         >
