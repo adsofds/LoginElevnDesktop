@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
-import { dateKey, ratsRanking, relativeDate, updateRatsDemo, useRatsDemo, type RatsSettings } from '@/lib/elevn-rats-demo'
 import AppPreview, { playlistMeta, playlistMinutes } from './club/AppPreview'
 import {
   ChallengeEditorSheet,
@@ -14,7 +13,6 @@ import {
   type VideoDraft,
 } from './club/ClubEditors'
 import CommunityChallenge from './club/CommunityChallenge'
-import { RatsCommunitiesAdmin } from './club/RatsCommunities'
 import { Icon } from './ui/icons'
 import { Menu } from './ui/Menu'
 import { Tabs } from './ui/Tabs'
@@ -122,9 +120,6 @@ export type GymRatsCheckinPost = {
   activityIcon?: string
   /** Real timestamp (set on load for the demo seeds, from dayOffset/time). */
   postedAtIso?: string
-  activityDate?: string
-  minutes?: number
-  studentCheckin?: boolean
   dayOffset?: number
   time?: string
   /** Check-ins are approved automatically; the admin can reject with a reason. */
@@ -147,7 +142,6 @@ export type GymRatsChallenge = {
   prizeThird: string
   rules: string[]
   activities: ChallengeActivity[]
-  settings?: RatsSettings
   startIso?: string
   endIso?: string
   /** Demo seeds: start relative to today and length, resolved on load. */
@@ -417,7 +411,7 @@ const initialPlaylists: StudentPlaylist[] = [
   },
 ]
 
-export const initialChallenges: GymRatsChallenge[] = [
+const initialChallenges: GymRatsChallenge[] = [
   {
     id: 'chal-abril',
     title: 'Desafio 30 Dias Consistência Elevn · Abril',
@@ -592,7 +586,7 @@ export const initialTracks: ClubTrack[] = [
   },
 ]
 
-export const initialGymRatsLeaderboard: GymRatsRankingEntry[] = [
+const initialGymRatsLeaderboard: GymRatsRankingEntry[] = [
   {
     id: 'gr-1',
     name: 'Lucas Andrade',
@@ -643,7 +637,7 @@ export const initialGymRatsLeaderboard: GymRatsRankingEntry[] = [
   },
 ]
 
-export const initialGymRatsFeed: GymRatsCheckinPost[] = [
+const initialGymRatsFeed: GymRatsCheckinPost[] = [
   {
     id: 'post-1',
     challengeId: 'chal-abril',
@@ -823,38 +817,18 @@ export function challengePeriodLabel(startIso?: string, endIso?: string) {
   return `${dateBR.format(start)} a ${dateBR.format(end)} · ${status}`
 }
 
-export function ratsChallengeDates(challenge: GymRatsChallenge) {
-  if (challenge.startOffset === undefined || challenge.startIso) return challenge
-  const startIso = relativeDate(challenge.startOffset).toISOString()
-  const end = relativeDate(challenge.startOffset + (challenge.lengthDays ?? 30) - 1)
-  end.setHours(23, 59, 59, 999)
-  const endIso = end.toISOString()
-  return { ...challenge, startIso, endIso, periodLabel: challengePeriodLabel(startIso, endIso) }
-}
-
-export function ratsPostDates(post: GymRatsCheckinPost) {
-  if (post.postedAtIso || post.dayOffset === undefined) return post
-  const date = relativeDate(post.dayOffset)
-  const [hours, minutes] = (post.time ?? '12:00').split(':').map(Number)
-  date.setHours(hours, minutes)
-  return { ...post, activityDate: dateKey(date), postedAtIso: date.toISOString(), status: post.status ?? 'aprovado' }
-}
-
 type ModalKind = 'none' | 'video' | 'playlist' | 'ad' | 'challenge' | 'gymrats-checkin'
 
 export default function CreationWorkspace({
   tab,
   onTabChange,
-  challengesOnly = false,
 }: {
   /** Controlled tab (from the URL). Falls back to local state when omitted. */
   tab?: ClubTab
   onTabChange?: (tab: ClubTab) => void
-  challengesOnly?: boolean
 } = {}) {
   const [localClubTab, setLocalClubTab] = useState<ClubTab>('inicio')
-  const [ratsView, setRatsView] = useState<'desafios' | 'comunidades'>('desafios')
-  const clubTab = challengesOnly ? 'comunidade' : (tab ?? localClubTab)
+  const clubTab = tab ?? localClubTab
   const setClubTab = (next: ClubTab) => {
     setLocalClubTab(next)
     onTabChange?.(next)
@@ -869,22 +843,11 @@ export default function CreationWorkspace({
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   // Estado da Comunidade (GymRats próprio da Elevn com múltiplos desafios, premiações e pontos)
-  const [localChallenges, setLocalChallenges] = useState<GymRatsChallenge[]>(initialChallenges)
+  const [challenges, setChallenges] = useState<GymRatsChallenge[]>(initialChallenges)
   const [activeChallengeId, setActiveChallengeId] = useState<string>(initialChallenges[0].id)
   const [editingChallengeId, setEditingChallengeId] = useState<string | null>(null)
   const [leaderboard, setLeaderboard] = useState<GymRatsRankingEntry[]>(initialGymRatsLeaderboard)
-  const [localFeed, setLocalFeed] = useState<GymRatsCheckinPost[]>(initialGymRatsFeed)
-  const demo = useRatsDemo()
-  const challenges = challengesOnly ? (demo.challenges ?? initialChallenges) : localChallenges
-  const gymRatsFeed = challengesOnly ? (demo.feed ?? initialGymRatsFeed) : localFeed
-  const setChallenges = (update: (items: GymRatsChallenge[]) => GymRatsChallenge[]) =>
-    challengesOnly
-      ? updateRatsDemo((current) => ({ ...current, challenges: update(current.challenges ?? initialChallenges) }))
-      : setLocalChallenges(update)
-  const setGymRatsFeed = (update: (items: GymRatsCheckinPost[]) => GymRatsCheckinPost[]) =>
-    challengesOnly
-      ? updateRatsDemo((current) => ({ ...current, feed: update(current.feed ?? initialGymRatsFeed) }))
-      : setLocalFeed(update)
+  const [gymRatsFeed, setGymRatsFeed] = useState<GymRatsCheckinPost[]>(initialGymRatsFeed)
 
   // Trilhas, desafios, vídeos e encontros (editados em painéis laterais)
   const [tracks, setTracks] = useState<ClubTrack[]>(initialTracks)
@@ -932,10 +895,7 @@ export default function CreationWorkspace({
 
   const currentHeroAd = heroAds[activeAdIndex] ?? heroAds[0]
   const [previewOpen, setPreviewOpen] = useState(false)
-  const active = challenges.find((item) => item.id === activeChallengeId) ?? challenges[0]
-  const activeChallenge = active && challengesOnly && demo.joined?.includes(active.id)
-    ? { ...active, participantsCount: active.participantsCount + 1 }
-    : active
+  const activeChallenge = challenges.find((item) => item.id === activeChallengeId) ?? challenges[0]
 
   const handleImageFileUpload = (
     event: ChangeEvent<HTMLInputElement>,
@@ -1015,7 +975,7 @@ export default function CreationWorkspace({
       }
       setChallenges((current) => [created, ...current])
       setActiveChallengeId(created.id)
-      setToastMessage(`Desafio “${created.title}” criado${challengesOnly ? ' e disponível no app desta sessão' : ' e aberto a todos no app'}.`)
+      setToastMessage(`Desafio “${created.title}” criado e aberto a todos no app.`)
     }
     setChallengeSheet({ open: false, challenge: null })
   }
@@ -1183,7 +1143,7 @@ export default function CreationWorkspace({
     }
     setGymRatsFeed((current) => [post, ...current])
     setCheckinOpen(false)
-    setToastMessage(challengesOnly ? 'Post da equipe adicionado ao mural desta sessão.' : 'Post oficial publicado no mural.')
+    setToastMessage('Post oficial publicado no mural.')
   }
 
   const rejectPost = (postId: string, reason: string) => {
@@ -1197,7 +1157,7 @@ export default function CreationWorkspace({
     const post = gymRatsFeed.find((item) => item.id === postId)
     if (post)
       setToastMessage(
-        `Check-in de ${post.studentName} reprovado. O motivo aparece no mural do aluno.`,
+        `Check-in de ${post.studentName} reprovado (−${post.pointsEarned} pts). O aluno vê o motivo no app.`,
       )
   }
 
@@ -1216,17 +1176,42 @@ export default function CreationWorkspace({
     )
 
   // Ranking minus the points of rejected check-ins
-  const moderatedLeaderboard = activeChallenge
-    ? ratsRanking(activeChallenge, gymRatsFeed, activeChallenge.id === initialChallenges[0].id ? leaderboard : [])
-    : []
+  const moderatedLeaderboard = leaderboard.map((member) => ({
+    ...member,
+    points:
+      member.points -
+      gymRatsFeed
+        .filter((post) => post.status === 'reprovado' && post.studentName === member.name)
+        .reduce((sum, post) => sum + post.pointsEarned, 0),
+  }))
 
   // Demo dates relative to today (resolved after hydration so the static page matches)
   useEffect(() => {
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000)
-    setChallenges((current) => current.map(ratsChallengeDates))
-    setGymRatsFeed((current) => current.map(ratsPostDates))
+    setChallenges((current) =>
+      current.map((ch) => {
+        if (ch.startOffset === undefined || ch.startIso) return ch
+        const start = day(ch.startOffset)
+        const end = day(ch.startOffset + (ch.lengthDays ?? 30) - 1)
+        return {
+          ...ch,
+          startIso: start.toISOString(),
+          endIso: end.toISOString(),
+          periodLabel: challengePeriodLabel(start.toISOString(), end.toISOString()),
+        }
+      }),
+    )
+    setGymRatsFeed((current) =>
+      current.map((post) => {
+        if (post.postedAtIso || post.dayOffset === undefined) return post
+        const [hours, minutes] = (post.time ?? '12:00').split(':').map(Number)
+        const at = day(post.dayOffset)
+        at.setHours(hours, minutes)
+        return { ...post, postedAtIso: at.toISOString(), status: post.status ?? 'aprovado' }
+      }),
+    )
     setLiveEvents((current) =>
       current.length
         ? current
@@ -1342,18 +1327,10 @@ export default function CreationWorkspace({
   })
 
   return (
-    <div className={challengesOnly ? 'pb-8' : 'elevn-club-desktop-shell'}>
-      <div className={challengesOnly ? 'rounded-xl border border-[#dededb] bg-[#f6f6f5] text-[#242424]' : 'elevn-club-canvas'}>
+    <div className="elevn-club-desktop-shell">
+      <div className="elevn-club-canvas">
         {/* BARRA SUPERIOR INTERNA DO ELEVN CLUB (DESKTOP) */}
-        {challengesOnly ? (
-          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#dededb] px-4 py-4 sm:px-6">
-            <h2 className="text-2xl font-bold tracking-tight">Elevn Rats</h2>
-            {ratsView === 'desafios' && <button type="button" onClick={() => openChallengeModal()}
-              className="min-h-11 rounded-lg bg-[#b72b21] px-4 text-sm font-semibold text-white hover:bg-[#98241c] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b72b21]">
-              + Novo desafio
-            </button>}
-          </header>
-        ) : <header className="elevn-club-navbar">
+        <header className="elevn-club-navbar">
           <div className="elevn-club-nav-left">
             <div className="elevn-club-logo">
               <img src="/brand/symbol-beige.png" alt="Elevn" />
@@ -1454,18 +1431,8 @@ export default function CreationWorkspace({
               />
             </div>
           </div>
-        </header>}
+        </header>
 
-        {challengesOnly && (
-          <div role="group" aria-label="Formato do Elevn Rats" className="flex gap-3 border-b border-[#dededb] px-4 sm:px-6">
-            {(['desafios', 'comunidades'] as const).map((item) => (
-              <button type="button" key={item} aria-pressed={ratsView === item} onClick={() => setRatsView(item)}
-                className={`min-h-11 border-b-2 px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#b72b21] ${ratsView === item ? 'border-[#b72b21] text-[#b72b21]' : 'border-transparent'}`}>
-                {item === 'desafios' ? 'Desafios' : 'Comunidades'}
-              </button>
-            ))}
-          </div>
-        )}
         <AppPreview
           open={previewOpen}
           onClose={() => setPreviewOpen(false)}
@@ -1479,18 +1446,16 @@ export default function CreationWorkspace({
         />
 
         {toastMessage && (
-          <div className={challengesOnly ? 'flex flex-wrap items-center justify-between gap-2 border-b border-[#dededb] bg-white px-4 text-sm sm:px-6' : 'elevn-club-toast'} role="status">
+          <div className="elevn-club-toast" role="status">
             <span>{toastMessage}</span>
-            <button type="button" className={challengesOnly ? 'min-h-11 rounded font-semibold focus-visible:outline-2 focus-visible:outline-[#b72b21]' : undefined} onClick={() => setToastMessage(null)}>
+            <button type="button" onClick={() => setToastMessage(null)}>
               Fechar
             </button>
           </div>
         )}
 
         {/* SE UMA PLAYLIST ESTIVER ABERTA -> VISÃO INTERNA DA PLAYLIST (ESTILO IMAGEM 3 DO RD NAS CORES ELEVN) */}
-        {challengesOnly && ratsView === 'comunidades' ? (
-          <RatsCommunitiesAdmin />
-        ) : selectedPlaylist ? (
+        {selectedPlaylist ? (
           <div className="elevn-playlist-detail-view">
             <section
               className="elevn-pl-detail-hero"
@@ -2209,21 +2174,12 @@ export default function CreationWorkspace({
           </div>
         ) : (
           /* ABA 3: COMUNIDADE (GYMRATS PRÓPRIO DA ELEVN COM DESAFIOS, PREMIAÇÕES 1º/2º/3º, REGRAS E SISTEMA DE PONTOS) */
-          <div className={challengesOnly ? 'space-y-5 px-4 py-5 sm:px-6' : 'elevn-comunidade-view'}>
+          <div className="elevn-comunidade-view">
             {/* SELETOR DE DESAFIOS CRIADOS PELO ADMIN + BOTÃO DE CRIAR OUTRO DESAFIO */}
-            {challengesOnly ? (
-              <label className="block max-w-md text-sm font-semibold">
-                Desafio
-                <select value={activeChallenge?.id ?? ''} onChange={(event) => setActiveChallengeId(event.target.value)}
-                  className="mt-1 block min-h-11 w-full rounded-lg border border-[#c9c9c6] bg-white px-3 text-sm font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b72b21]">
-                  {!challenges.length && <option value="">Nenhum desafio</option>}
-                  {challenges.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                </select>
-              </label>
-            ) : <section className="flex flex-wrap items-center gap-2" aria-label="Desafios">
+            <section className="flex flex-wrap items-center gap-2" aria-label="Desafios">
               <div
-                role="group"
-                aria-label="Selecionar desafio"
+                role="tablist"
+                aria-label="Desafios"
                 className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1"
               >
                 {challenges.map((ch) => {
@@ -2232,12 +2188,13 @@ export default function CreationWorkspace({
                     <button
                       key={ch.id}
                       type="button"
-                      aria-pressed={active}
+                      role="tab"
+                      aria-selected={active}
                       onClick={() => setActiveChallengeId(ch.id)}
                       className={
                         active
-                          ? 'flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border border-[var(--gold-88)]/60 bg-white/[0.06] py-1.5 pr-3 pl-1.5 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--gold-88)]'
-                          : 'flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border border-white/20 py-1.5 pr-3 pl-1.5 text-left hover:bg-white/[0.04] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--gold-88)]'
+                          ? 'flex shrink-0 items-center gap-2.5 rounded-control border border-[var(--gold-88)]/60 bg-white/[0.06] py-1.5 pr-3 pl-1.5 text-left'
+                          : 'flex shrink-0 items-center gap-2.5 rounded-control border border-white/10 py-1.5 pr-3 pl-1.5 text-left opacity-75 hover:bg-white/[0.04] hover:opacity-100'
                       }
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2248,8 +2205,8 @@ export default function CreationWorkspace({
                       />
                       <span>
                         <span className="block text-sm font-medium text-on-dark">{ch.title}</span>
-                        <span className="block text-sm text-on-dark">
-                          {ch.participantsCount + Number(challengesOnly && Boolean(demo.joined?.includes(ch.id)))} participantes · {ch.activities.length} atividades
+                        <span className="block text-[11px] text-on-dark/55">
+                          {ch.participantsCount} participantes · {ch.activities.length} atividades
                         </span>
                       </span>
                     </button>
@@ -2259,17 +2216,15 @@ export default function CreationWorkspace({
               <button
                 type="button"
                 onClick={() => openChallengeModal()}
-                className="min-h-11 shrink-0 rounded-control border border-dashed border-white/40 px-3.5 text-sm font-medium text-on-dark hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold-88)]"
+                className="h-9 shrink-0 rounded-control border border-dashed border-white/25 px-3.5 text-xs font-medium text-on-dark/85 hover:bg-white/10"
               >
                 + Novo desafio
               </button>
-            </section>}
+            </section>
 
             {activeChallenge && (
               <CommunityChallenge
-                key={activeChallenge.id}
                 challenge={activeChallenge}
-                sessionOnly={challengesOnly}
                 leaderboard={moderatedLeaderboard}
                 feed={gymRatsFeed}
                 onReject={rejectPost}
@@ -2290,7 +2245,6 @@ export default function CreationWorkspace({
         presets={studioCoverPresets4x3}
         onClose={() => setChallengeSheet({ open: false, challenge: null })}
         onSave={saveChallenge}
-        ratsSettings={challengesOnly}
       />
       <VideoUploadSheet
         open={videoSheet.open}

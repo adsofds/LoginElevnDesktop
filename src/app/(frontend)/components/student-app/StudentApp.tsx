@@ -119,6 +119,10 @@ type AppContextValue = {
   themePref: AppThemePref
   setThemePref: (pref: AppThemePref) => void
   themeMode: AppThemeMode
+  /** Set when a finished workout goes to Elevn Rats as a check-in. */
+  ratsCheckin: boolean
+  openRatsCheckin: () => void
+  clearRatsCheckin: () => void
 }
 
 const AVATAR_KEY = 'elevn-student-avatar'
@@ -156,7 +160,7 @@ const tabs: { id: AppTab; label: string; icon: string }[] = [
   { id: 'inicio', label: 'Início', icon: 'dashboard' },
   { id: 'treino', label: 'Treino', icon: 'training' },
   { id: 'dieta', label: 'Dieta', icon: 'meal' },
-  { id: 'rats', label: 'Elevn Rats', icon: 'training' },
+  { id: 'rats', label: 'Elevn Rats', icon: 'trophy' },
   { id: 'conta', label: 'Conta', icon: 'settings' },
 ]
 
@@ -202,6 +206,8 @@ export default function StudentApp({
   const [dailyLog, setDailyLog] = useState<DailyLog | null>(null)
   const [weeklyCardio, setWeeklyCardio] = useState<WeeklyCardio | null>(null)
   const [avatar, setAvatarState] = useState<string | null>(studentProfile.avatar)
+  const [ratsCheckin, setRatsCheckin] = useState(false)
+  const clearRatsCheckin = useCallback(() => setRatsCheckin(false), [])
   const [now, setNow] = useState(() => Date.now())
   // Client-only: the app shows "today", streaks and timers, which differ from build time.
   const [mounted, setMounted] = useState(false)
@@ -220,24 +226,41 @@ export default function StudentApp({
     try {
       const raw = window.sessionStorage.getItem(dailyStorageKey())
       const saved: DailyLog | null = raw ? JSON.parse(raw) : null
-      if (saved?.day === localDay() && Array.isArray(saved.water) &&
-          saved.water.every((ml) => Number.isInteger(ml) && ml > 0 && ml <= 3000) &&
-          Number.isInteger(saved.cardioMinutes) && saved.cardioMinutes >= 0 && saved.cardioMinutes <= 1440) {
+      if (
+        saved?.day === localDay() &&
+        Array.isArray(saved.water) &&
+        saved.water.every((ml) => Number.isInteger(ml) && ml > 0 && ml <= 3000) &&
+        Number.isInteger(saved.cardioMinutes) &&
+        saved.cardioMinutes >= 0 &&
+        saved.cardioMinutes <= 1440
+      ) {
         setDailyLog(saved)
       }
       const cardioRaw = window.sessionStorage.getItem(`${dailyStorageKey()}:cardio`)
       const cardio: WeeklyCardio | null = cardioRaw ? JSON.parse(cardioRaw) : null
       const today = localDay()
       const week = weekOf(today)
-      if (cardio?.week === week && cardio.minutes &&
-          Object.values(cardio.minutes).every((min) => Number.isInteger(min) && min >= 0 && min <= 1440)) {
+      if (
+        cardio?.week === week &&
+        cardio.minutes &&
+        Object.values(cardio.minutes).every(
+          (min) => Number.isInteger(min) && min >= 0 && min <= 1440,
+        )
+      ) {
         setWeeklyCardio(cardio)
-      } else if (saved?.day === today && Number.isInteger(saved.cardioMinutes) && saved.cardioMinutes > 0 && saved.cardioMinutes <= 1440) {
+      } else if (
+        saved?.day === today &&
+        Number.isInteger(saved.cardioMinutes) &&
+        saved.cardioMinutes > 0 &&
+        saved.cardioMinutes <= 1440
+      ) {
         setWeeklyCardio({ week, minutes: { [today]: saved.cardioMinutes } })
       }
     } catch {
       /* Storage unavailable: entries still work in memory. */
     }
+    // Elevn Rats invite link: open on the group.
+    if (new URLSearchParams(window.location.search).has('rats')) setTabState('rats')
     setMounted(true)
   }, [])
   useEffect(() => {
@@ -544,6 +567,13 @@ export default function StudentApp({
       themePref,
       setThemePref,
       themeMode,
+      ratsCheckin,
+      openRatsCheckin: () => {
+        setRatsCheckin(true)
+        setStack([])
+        setTabState('rats')
+      },
+      clearRatsCheckin,
     }
   }, [
     tab,
@@ -560,6 +590,8 @@ export default function StudentApp({
     themePref,
     setThemePref,
     themeMode,
+    ratsCheckin,
+    clearRatsCheckin,
   ])
 
   const route = stack[stack.length - 1]

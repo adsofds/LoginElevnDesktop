@@ -7,7 +7,7 @@ import {
   type SiteFormSubmission,
 } from '@/lib/demo-internal'
 import { agendaTypeColor, demoAgenda, type AgendaType } from '@/lib/demo-agenda'
-import CreationWorkspace from './CreationWorkspace'
+import RatsAdmin from './rats/RatsAdmin'
 import LeadsSpreadsheet from './interno/LeadsSpreadsheet'
 import InternProgress from './interno/InternProgress'
 import WeekCalendar, { type CalendarAppointment } from './interno/WeekCalendar'
@@ -1149,13 +1149,16 @@ export default function InternalWorkspace({
         items={internoTabs.map(({ internal, label }) => ({
           id: internal,
           label,
-          count: internal === 'forms' ? effectiveForms.filter((f) => f.temperature === 'Quente').length : undefined,
+          count:
+            internal === 'forms'
+              ? effectiveForms.filter((f) => f.temperature === 'Quente').length
+              : undefined,
         }))}
       />
 
       {(ratsOpened || activeSection === 'rats') && (
         <div hidden={activeSection !== 'rats'}>
-          <CreationWorkspace challengesOnly />
+          <RatsAdmin />
         </div>
       )}
 

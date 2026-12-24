@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { ratsScoreUnit } from '@/lib/elevn-rats-demo'
 import type {
   GymRatsChallenge,
   GymRatsCheckinPost,
@@ -76,7 +75,6 @@ export default function CommunityChallenge({
   onReject,
   onRestore,
   onHighlight,
-  sessionOnly = false,
 }: {
   challenge: GymRatsChallenge
   leaderboard: GymRatsRankingEntry[]
@@ -87,7 +85,6 @@ export default function CommunityChallenge({
   onReject: (postId: string, reason: string) => void
   onRestore: (postId: string) => void
   onHighlight: (postId: string) => void
-  sessionOnly?: boolean
 }) {
   const [kind, setKind] = useState('todos')
   const [status, setStatus] = useState<'todos' | 'aprovado' | 'reprovado' | 'destaque'>('todos')
@@ -95,11 +92,8 @@ export default function CommunityChallenge({
   const [rejecting, setRejecting] = useState<string | null>(null)
   const [customReason, setCustomReason] = useState('')
   const [pulse, setPulse] = useState<string | null>(null)
-  const [compactView, setCompactView] = useState<'ranking' | 'feed'>('ranking')
-  const [failedPhotos, setFailedPhotos] = useState<string[]>([])
 
   const progress = challengeProgress(challenge)
-  const unit = ratsScoreUnit(challenge.settings)
   const ranked = [...leaderboard].sort((a, b) => b.points - a.points)
   const podium = [ranked[1], ranked[0], ranked[2]].filter(Boolean)
   const prizes = [challenge.prizeFirst, challenge.prizeSecond, challenge.prizeThird]
@@ -107,8 +101,7 @@ export default function CommunityChallenge({
   const challengeFeed = feed.filter((post) => post.challengeId === challenge.id)
   const today = startOfDay(new Date()).getTime()
   const postDay = (post: GymRatsCheckinPost) =>
-    post.activityDate ? new Date(`${post.activityDate}T00:00:00`).getTime()
-      : post.postedAtIso ? startOfDay(new Date(post.postedAtIso)).getTime() : null
+    post.postedAtIso ? startOfDay(new Date(post.postedAtIso)).getTime() : null
   const dayIndex = (post: GymRatsCheckinPost) => {
     const at = postDay(post)
     return progress && at !== null ? Math.floor((at - progress.start.getTime()) / DAY) + 1 : null
@@ -154,101 +147,14 @@ export default function CommunityChallenge({
     setCustomReason('')
   }
 
-  if (sessionOnly) {
-    const action = 'min-h-11 rounded-md px-2 text-sm font-semibold text-[#b72b21] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b72b21]'
-    return (
-      <section className="space-y-3" aria-label={challenge.title}>
-        <header className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-lg font-bold [overflow-wrap:anywhere]">{challenge.title}</h3>
-            <p className="mt-1 text-sm">{progress?.range ? `${progress.range} · ` : ''}{challenge.participantsCount} participantes</p>
-          </div>
-          <button type="button" onClick={onEditChallenge} className={action}>Editar desafio</button>
-        </header>
-        <div className="flex gap-3 border-b border-[#dededb]" role="group" aria-label="Conteúdo do desafio">
-          {(['ranking', 'feed'] as const).map((item) => (
-            <button key={item} type="button" aria-pressed={compactView === item} onClick={() => setCompactView(item)}
-              className={`min-h-11 border-b-2 px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[#b72b21] ${compactView === item ? 'border-[#b72b21] text-[#b72b21]' : 'border-transparent'}`}>
-              {item === 'ranking' ? 'Ranking' : 'Check-ins'}
-            </button>
-          ))}
-        </div>
-        {compactView === 'ranking' ? (
-          ranked.length ? (
-            <ol className="divide-y divide-[#dededb] rounded-lg bg-white px-4">
-              {ranked.map((member, index) => (
-                <li key={member.id} className="flex items-center gap-3 py-3 text-sm">
-                  <span className="tabular-nums">{index + 1}º</span>
-                  <span className="min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{member.name}</span>
-                  <span className="shrink-0 tabular-nums">{member.points.toLocaleString('pt-BR')} {unit}</span>
-                </li>
-              ))}
-            </ol>
-          ) : <p className="py-3 text-sm">O ranking aparece com os primeiros check-ins.</p>
-        ) : (
-          <>
-            <button type="button" className={action} onClick={onPost}>+ Postar como Elevn</button>
-            {visibleFeed.length ? (
-              <ul className="divide-y divide-[#dededb] rounded-lg bg-white px-4">
-                {visibleFeed.map((post) => (
-                  <li key={post.id} className="py-3 text-sm">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div className="min-w-0 [overflow-wrap:anywhere]">
-                        <p className="font-semibold">{post.studentName} · {post.activityKind}</p>
-                        <p>{postTime(post)}</p>
-                        {(post.note || post.title) && <p className="mt-1">{post.note || post.title}</p>}
-                        {post.photoUrl4x3 && (
-                          <details>
-                            <summary className={`flex cursor-pointer items-center ${action}`}>Ver foto</summary>
-                            {/* Check-in photos can be local data URLs. */}
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {failedPhotos.includes(post.id) ? <p>Foto indisponível.</p> : (
-                              <img src={post.photoUrl4x3} alt="Foto do check-in" onError={() => setFailedPhotos((current) => [...current, post.id])}
-                                className="max-h-48 max-w-full rounded-lg object-contain" />
-                            )}
-                          </details>
-                        )}
-                        {post.status === 'reprovado' && <p className="mt-1">Reprovado: {post.rejectReason}</p>}
-                      </div>
-                      {post.workoutOrMealTag !== 'Post oficial' && (
-                        post.status === 'reprovado'
-                          ? <button type="button" className={action} onClick={() => onRestore(post.id)}>Restaurar</button>
-                          : <button type="button" className={action} aria-expanded={rejecting === post.id} onClick={() => setRejecting(rejecting === post.id ? null : post.id)}>Reprovar</button>
-                      )}
-                    </div>
-                    {rejecting === post.id && (
-                      <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => {
-                        event.preventDefault()
-                        const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim()
-                        if (reason) confirmReject(post.id, reason)
-                      }}>
-                        <label className="min-w-0 grow">
-                          Motivo da reprovação
-                          <select required name="reason" className="mt-1 block min-h-11 w-full rounded-lg border border-[#c9c9c6] px-2 focus-visible:outline-2 focus-visible:outline-[#b72b21]">
-                            {rejectReasons.map((reason) => <option key={reason}>{reason}</option>)}
-                          </select>
-                        </label>
-                        <button type="submit" className={action}>Confirmar reprovação</button>
-                      </form>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm">Nenhum check-in ainda.</p>}
-          </>
-        )}
-      </section>
-    )
-  }
-
   return (
     <div className="space-y-5 text-on-dark">
       {/* Hero */}
       <section className={cx(card, 'grid gap-5 lg:grid-cols-[1fr_260px]')}>
         <div className="min-w-0">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--success-fg)_22%,transparent)] px-2.5 py-0.5 text-xs font-medium text-[#9fe0bb]">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-[#9fe0bb]" />
-            {sessionOnly ? 'Desafio da comunidade' : 'Aberto a todos no app'}
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-[#9fe0bb]" /> Aberto a
+            todos no app
           </span>
           <h2 className="mt-3 text-2xl leading-8 font-semibold tracking-[-0.01em]">
             {challenge.title}
@@ -326,7 +232,7 @@ export default function CommunityChallenge({
         <section className={card} aria-labelledby="podium-title">
           <div className="flex items-center justify-between">
             <div>
-              <p className={overline}>{sessionOnly ? 'Ranking do desafio' : 'Ranking em tempo real'}</p>
+              <p className={overline}>Ranking em tempo real</p>
               <h3 id="podium-title" className="mt-1 text-[15px] font-semibold">
                 Pódio e premiação
               </h3>
@@ -354,7 +260,7 @@ export default function CommunityChallenge({
                   <li
                     key={member.id}
                     className="flex min-w-0 flex-col items-center text-center"
-                    aria-label={`${place}º lugar: ${member.name}, ${member.points} ${unit}`}
+                    aria-label={`${place}º lugar: ${member.name}, ${member.points} pontos`}
                   >
                     <div className="relative">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -377,7 +283,7 @@ export default function CommunityChallenge({
                     </div>
                     <p className="mt-2 w-full truncate text-sm font-medium">{member.name}</p>
                     <p className="text-xs text-on-dark/60 tabular-nums">
-                      {member.points.toLocaleString('pt-BR')} {unit}
+                      {member.points.toLocaleString('pt-BR')} pts
                     </p>
                     <div
                       className={cx(
@@ -406,7 +312,7 @@ export default function CommunityChallenge({
                     {member.streakDays} dias seguidos
                   </span>
                   <strong className="w-20 text-right font-semibold tabular-nums">
-                    {member.points.toLocaleString('pt-BR')} {unit}
+                    {member.points.toLocaleString('pt-BR')} pts
                   </strong>
                 </li>
               ))}
@@ -684,7 +590,7 @@ export default function CommunityChallenge({
                           rejected ? 'text-on-dark/40 line-through' : 'text-[#9fe0bb]',
                         )}
                       >
-                        {post.workoutOrMealTag === 'Post oficial' ? 'Oficial' : post.minutes ? `${post.minutes} min` : 'Check-in'}
+                        {post.pointsEarned ? `+${post.pointsEarned} pts` : 'Oficial'}
                       </span>
                     </div>
                     <p className="mt-2 text-sm font-medium">{post.title}</p>
@@ -725,7 +631,7 @@ export default function CommunityChallenge({
                           role="group"
                           aria-label={`Motivo para reprovar o check-in de ${post.studentName}`}
                         >
-                          <p className="text-xs text-on-dark/70">{sessionOnly ? 'Motivo:' : 'Motivo (o aluno vê no app):'}</p>
+                          <p className="text-xs text-on-dark/70">Motivo (o aluno vê no app):</p>
                           <div className="flex flex-wrap gap-1">
                             {rejectReasons.map((reason) => (
                               <button

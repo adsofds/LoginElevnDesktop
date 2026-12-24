@@ -1,324 +1,714 @@
 'use client'
 
-import { useRef, useState, type FormEvent } from 'react'
+import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { studentProfile } from '@/lib/demo-student-app'
-import { dateKey, defaultRatsSettings, initialRatsCommunities, ratsRanking, ratsScoreUnit, relativeDate, updateRatsDemo, useRatsDemo } from '@/lib/elevn-rats-demo'
+import { checkinWindow, creditScores, groupStatus, type RatsGroup } from '@/lib/rats/model'
 import {
-  initialChallenges, initialGymRatsFeed, initialGymRatsLeaderboard, ratsChallengeDates, ratsPostDates,
-  type GymRatsChallenge, type GymRatsCheckinPost,
-} from '../CreationWorkspace'
+  cancelRequest,
+  deleteCheckin,
+  findGroupByCode,
+  joinGroup,
+  removeMember,
+  useRats,
+} from '@/lib/rats/store'
+import {
+  ChatView,
+  CheckinDetail,
+  CheckinList,
+  Empty,
+  fieldBase,
+  focusRing,
+  formatDay,
+  GroupRules,
+  InviteBox,
+  MemberProfile,
+  panelClass,
+  RankingView,
+  RatsAvatar,
+  RatsButton,
+  RatsPhoto,
+  RemoveCheckin,
+  ScoreStrip,
+} from '../rats/parts'
+import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
-import { RatsCommunityWall } from '../club/RatsCommunities'
-import { GoldButton, PhoneSheet } from './ui'
+import { RatsCheckinForm } from './RatsCheckinForm'
+import { useStudentApp } from './StudentApp'
+import { PhoneSheet, SheetHostContext } from './ui'
 
-const focus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-gold)]'
-const secondary = `min-h-11 rounded-md px-2 py-2 text-sm font-semibold ${focus}`
-const field = `mt-1 min-h-11 w-full rounded-xl border border-[var(--app-card-ring)] bg-[var(--app-card-2)] px-3 text-sm text-white ${focus}`
-const groupRow = `flex min-h-16 w-full items-center gap-3 rounded-xl px-4 py-3 text-left ${focus}`
-const number = new Intl.NumberFormat('pt-BR')
-const dateLabel = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
+type View = 'feed' | 'ranking' | 'chat' | 'detalhes'
+type Page = { type: 'checkin' | 'aluno'; id: string }
 
-function bounds(challenge: GymRatsChallenge) {
-  const start = challenge.startIso ? dateKey(new Date(challenge.startIso)) : dateKey()
-  const end = challenge.endIso ? dateKey(new Date(challenge.endIso)) : dateKey()
-  return { start, end }
+const GROUP_KEY = 'elevn-rats-grupo'
+const inGroup = (group: RatsGroup) =>
+  group.members.some((member) => member.id === studentProfile.id)
+
+const statusText = (group: RatsGroup) => {
+  const status = groupStatus(group)
+  if (status === 'em-breve') return `Começa em ${formatDay(group.start)}`
+  if (status === 'encerrado') return `Encerrado em ${formatDay(group.end!)}`
+  return group.kind === 'clube' ? 'Clube' : `Até ${formatDay(group.end!)}`
 }
 
+/** Elevn Rats in the app: opens on the student's group feed, like GymRats. */
 export function RatsScreen() {
-  const demo = useRatsDemo()
-  const challenges = (demo.challenges ?? initialChallenges).map(ratsChallengeDates)
-  const communities = demo.communities ?? initialRatsCommunities
-  const feed = (demo.feed ?? initialGymRatsFeed).map(ratsPostDates)
-  const [selectedId, select] = useState<string | null>(null)
-  const challenge = challenges.find((item) => item.id === selectedId)
-  const community = communities.find((item) => item.id === selectedId)
-  const headingRef = useRef<HTMLHeadingElement>(null)
-  const triggers = useRef(new Map<string, HTMLButtonElement>())
-  const focusHeading = () => requestAnimationFrame(() => headingRef.current?.focus())
-  const selectGroup = (id: string) => { select(id); focusHeading() }
-  const backToGroups = () => {
-    const id = selectedId
-    select(null)
-    requestAnimationFrame(() => ((id && triggers.current.get(id)) || headingRef.current)?.focus())
+  const data = useRats()
+  const { avatar, ratsCheckin, clearRatsCheckin, session } = useStudentApp()
+  const me = {
+    id: studentProfile.id,
+    name: studentProfile.name,
+    // Uploaded photos are data URLs: too heavy to copy into every message.
+    avatar: avatar?.startsWith('data:') ? studentProfile.avatar : avatar,
+  }
+  const host = useContext(SheetHostContext)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef(0)
+  const [chosenId, setChosenId] = useState<string | null>(null)
+  const [view, setView] = useState<View>('feed')
+  const [pages, setPages] = useState<Page[]>([])
+  const [sheet, setSheet] = useState<'grupos' | 'checkin' | 'sair' | 'apagar' | null>(null)
+  const [previewId, setPreviewId] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    try {
+      setChosenId(window.sessionStorage.getItem(GROUP_KEY))
+    } catch {
+      /* no storage: opens on the first group */
+    }
+    // Invite link: /aluno?rats=CODIGO
+    const url = new URL(window.location.href)
+    const code = url.searchParams.get('rats')
+    if (!code) return
+    url.searchParams.delete('rats')
+    window.history.replaceState(window.history.state, '', url)
+    const invited = findGroupByCode(code)
+    if (!invited) setNotice('Este convite não é mais válido. Peça um novo para a equipe.')
+    else if (inGroup(invited)) setChosenId(invited.id)
+    else setPreviewId(invited.id)
+  }, [])
+
+  const groups = data?.groups ?? []
+  const checkins = data?.checkins ?? []
+  const mine = groups.filter(inGroup)
+  const order = { ativo: 0, 'em-breve': 1, encerrado: 2 }
+  const sorted = [...mine].sort(
+    (a, b) =>
+      order[groupStatus(a)] - order[groupStatus(b)] ||
+      Number(a.kind === 'clube') - Number(b.kind === 'clube'),
+  )
+  const group = mine.find((item) => item.id === chosenId) ?? sorted[0]
+  const preview = groups.find((item) => item.id === previewId)
+  const openGroups = sorted.filter((item) => checkinWindow(item))
+  const page = pages[pages.length - 1]
+
+  // "Fazer check-in" at the end of a workout lands here with the form open.
+  const canPost = Boolean(group && checkinWindow(group))
+  const fallbackId = openGroups[0]?.id
+  const [fromWorkout, setFromWorkout] = useState(false)
+  useEffect(() => {
+    if (!ratsCheckin || !data) return
+    clearRatsCheckin()
+    if (!canPost && !fallbackId) return
+    if (!canPost) setChosenId(fallbackId)
+    setFromWorkout(true)
+    setSheet('checkin')
+  }, [ratsCheckin, clearRatsCheckin, data, canPost, fallbackId])
+
+  if (!data) return null
+
+  const scroller = () => rootRef.current?.closest('main')
+  const scrollTo = (top: number) =>
+    requestAnimationFrame(() => scroller()?.scrollTo({ top, behavior: 'instant' }))
+  const openPage = (next: Page) => {
+    if (!pages.length) scrollRef.current = scroller()?.scrollTop ?? 0
+    setPages([...pages, next])
+    scrollTo(0)
+  }
+  const back = () => {
+    setPages(pages.slice(0, -1))
+    scrollTo(pages.length === 1 ? scrollRef.current : 0)
+  }
+  const chooseGroup = (id: string) => {
+    setChosenId(id)
+    setNotice('')
+    try {
+      window.sessionStorage.setItem(GROUP_KEY, id)
+    } catch {
+      /* choice kept only in memory */
+    }
+    setPages([])
+    setView('feed')
+    setSheet(null)
+    setPreviewId(null)
+    scrollTo(0)
+  }
+  const join = (target: RatsGroup) => {
+    const result = joinGroup(target.id, me)
+    if (result === 'entrou' || result === 'ja-participa') {
+      chooseGroup(target.id)
+      setNotice(`Você entrou em ${target.name}.`)
+    } else if (result === 'bloqueado') {
+      setPreviewId(null)
+      setSheet(null)
+      setNotice('Você não pode entrar neste grupo. Fale com a equipe.')
+    }
   }
 
+  const checkin = page?.type === 'checkin' ? checkins.find((item) => item.id === page.id) : null
+  const member = page?.type === 'aluno' ? group?.members.find((item) => item.id === page.id) : null
+  const moderator =
+    group?.members.some((item) => item.id === me.id && item.role === 'moderador') ?? false
+  const credited = group ? creditScores(group, checkins) : new Map<string, number>()
+
+  let content: ReactNode
+  if (!group) {
+    content = (
+      <>
+        <h1 className="text-3xl font-bold tracking-tight">Elevn Rats</h1>
+        <p className="mt-2 mb-6 text-sm leading-6">
+          Entre em um desafio ou clube, poste seus treinos e dispute o ranking com a turma.
+        </p>
+        <GroupBrowser groups={groups} mine={sorted} onPick={chooseGroup} onPreview={setPreviewId} />
+      </>
+    )
+  } else if (page && (checkin || member)) {
+    const own = checkin?.memberId === me.id
+    content = (
+      <>
+        <button
+          type="button"
+          onClick={back}
+          className={cx(
+            'mb-3 -ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold',
+            focusRing,
+          )}
+        >
+          <Icon name="arrowLeft" className="size-4" /> Voltar
+        </button>
+        {checkin && (
+          <CheckinDetail
+            group={group}
+            checkin={checkin}
+            score={credited.get(checkin.id) ?? 0}
+            viewer={me}
+            canModerate={moderator}
+            onMember={(id) => openPage({ type: 'aluno', id })}
+            actions={
+              own ? (
+                <RatsButton tone="quiet" className="px-2" onClick={() => setSheet('apagar')}>
+                  <Icon name="trash" className="size-4" /> Apagar check-in
+                </RatsButton>
+              ) : (
+                moderator && <RemoveCheckin checkin={checkin} />
+              )
+            }
+          />
+        )}
+        {member && (
+          <MemberProfile
+            key={member.id}
+            group={group}
+            member={member}
+            checkins={checkins}
+            credited={credited}
+            onOpen={(id) => openPage({ type: 'checkin', id })}
+          />
+        )}
+      </>
+    )
+  } else {
+    // Removed check-ins stay visible only to their author, with the reason.
+    const feed = checkins.filter(
+      (item) =>
+        item.groupId === group.id && (!item.removed || moderator || item.memberId === me.id),
+    )
+    const status = groupStatus(group)
+    const views: { id: View; label: string }[] = [
+      { id: 'feed', label: 'Feed' },
+      { id: 'ranking', label: 'Ranking' },
+      ...(group.chatEnabled ? [{ id: 'chat' as const, label: 'Chat' }] : []),
+      { id: 'detalhes', label: 'Detalhes' },
+    ]
+    const current = views.some((item) => item.id === view) ? view : 'feed'
+    content = (
+      <>
+        <h1 className="sr-only">Elevn Rats: {group.name}</h1>
+        <button
+          type="button"
+          onClick={() => setSheet('grupos')}
+          aria-haspopup="dialog"
+          className={cx('mb-3 flex w-full items-center gap-3 rounded-2xl text-left', focusRing)}
+        >
+          <RatsPhoto src={group.cover} className="size-14 shrink-0 rounded-2xl" />
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 text-lg leading-6 font-bold">{group.name}</span>
+            <span className="block text-sm text-white/70">Trocar de grupo</span>
+          </span>
+          <Icon name="chevronUpDown" className="size-5 shrink-0" />
+        </button>
+        <ScoreStrip group={group} checkins={checkins} meId={me.id} />
+        <nav
+          aria-label="Partes do grupo"
+          className="sticky top-0 z-[5] -mx-5 mt-3 mb-4 flex border-b border-[var(--app-line)] bg-[var(--app-bg)] px-3"
+        >
+          {views.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={current === item.id ? 'page' : undefined}
+              onClick={() => {
+                setView(item.id)
+                setNotice('')
+              }}
+              className={cx(
+                'min-h-12 flex-1 border-b-2 px-1 text-sm font-semibold',
+                focusRing,
+                '-outline-offset-2',
+                current === item.id
+                  ? 'border-[var(--app-gold)] text-[var(--app-gold)]'
+                  : 'border-transparent text-white/75',
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+
+        {current === 'feed' && (
+          <CheckinList
+            group={group}
+            checkins={feed}
+            credited={credited}
+            onOpen={(id) => openPage({ type: 'checkin', id })}
+            empty={
+              <Empty>
+                {status === 'em-breve'
+                  ? `O desafio começa em ${formatDay(group.start)}. Os check-ins abrem nesse dia.`
+                  : status === 'encerrado'
+                    ? 'Este desafio terminou sem check-ins.'
+                    : 'Nenhum check-in ainda. Toque no + e poste o primeiro.'}
+              </Empty>
+            }
+          />
+        )}
+        {current === 'ranking' && (
+          <RankingView
+            key={group.id}
+            group={group}
+            checkins={checkins}
+            meId={me.id}
+            canManage={moderator}
+            onMember={(id) => openPage({ type: 'aluno', id })}
+          />
+        )}
+        {current === 'chat' && (
+          <ChatView
+            key={group.id}
+            group={group}
+            messages={data.messages}
+            viewer={me}
+            canModerate={moderator}
+            composerClassName="sticky bottom-0 -mx-5 bg-[var(--app-bg)] px-5 py-3"
+          />
+        )}
+        {current === 'detalhes' && (
+          <Details
+            group={group}
+            onMember={(id) => openPage({ type: 'aluno', id })}
+            onLeave={() => setSheet('sair')}
+          />
+        )}
+      </>
+    )
+  }
+
+  const showAdd = group && canPost && !page && view === 'feed' && !sheet && !preview
   return (
-    <div className="mx-auto max-w-xl px-5 pt-5">
-      {challenge || community ? (
-        <>
-          <button type="button" className={`${secondary} mb-4 inline-flex items-center gap-2`} onClick={backToGroups}>
-            <Icon name="arrowLeft" className="size-4" /> Elevn Rats
+    <div ref={rootRef} className="mx-auto max-w-xl px-5 pt-5">
+      {notice && (
+        <div
+          role="status"
+          className="mb-3 flex items-center gap-2 rounded-xl bg-[var(--app-gold)]/8 py-1 pr-1 pl-3 text-sm font-medium"
+        >
+          <span className="flex-1">{notice}</span>
+          <button
+            type="button"
+            aria-label="Fechar aviso"
+            onClick={() => setNotice('')}
+            className={cx('grid size-10 place-items-center rounded-lg', focusRing)}
+          >
+            <Icon name="close" className="size-4" />
           </button>
-          {community ? (
-            <>
-              <header className="mb-5 space-y-2">
-                <h1 ref={headingRef} tabIndex={-1} className={`text-[1.65rem] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] ${focus}`}>{community.name}</h1>
-                {community.description && <p className="text-sm leading-6 [overflow-wrap:anywhere]">{community.description}</p>}
-              </header>
-              <RatsCommunityWall key={community.id} communityId={community.id} author={studentProfile.name} />
-            </>
-          ) : challenge && <RatsDetail key={challenge.id} challenge={challenge} feed={feed} joined={Boolean(demo.joined?.includes(challenge.id))} headingRef={headingRef} />}
-        </>
-      ) : (
-        <>
-          <header className="mb-4">
-            <h1 ref={headingRef} tabIndex={-1} className={`text-3xl font-bold tracking-tight ${focus}`}>Elevn Rats</h1>
-          </header>
-          <h2 className="mb-2 text-base font-bold">Comunidades</h2>
-          <ul className="mb-5 divide-y divide-[var(--app-line)] rounded-xl bg-[var(--app-card)]">
-            {communities.map((item) => (
-              <li key={item.id}>
-                <button type="button"
-                  ref={(node) => { if (node) triggers.current.set(item.id, node); else triggers.current.delete(item.id) }}
-                  onClick={() => selectGroup(item.id)} className={groupRow}>
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-semibold [overflow-wrap:anywhere]">{item.name}</span>
-                    <span className="block text-sm text-white/80">Mural</span>
-                  </span>
-                  <Icon name="chevronRight" className="size-5 shrink-0" />
-                </button>
-              </li>
+        </div>
+      )}
+      {content}
+
+      {showAdd &&
+        host &&
+        createPortal(
+          <button
+            type="button"
+            aria-label="Novo check-in"
+            onClick={() => {
+              setNotice('')
+              setFromWorkout(false)
+              setSheet('checkin')
+            }}
+            className={cx(
+              'absolute right-5 z-20 grid size-15 place-items-center rounded-full bg-[var(--app-gold)] text-[#fff] shadow-[0_6px_18px_rgba(0,0,0,0.25)] active:scale-95',
+              focusRing,
+              session ? 'bottom-40' : 'bottom-26',
+            )}
+          >
+            <Icon name="plus" className="size-7" />
+          </button>,
+          host,
+        )}
+
+      <PhoneSheet open={sheet === 'grupos'} onClose={() => setSheet(null)} title="Seus grupos">
+        <GroupBrowser
+          groups={groups}
+          mine={sorted}
+          currentId={group?.id}
+          onPick={chooseGroup}
+          onPreview={(id) => {
+            setSheet(null)
+            setPreviewId(id)
+          }}
+        />
+      </PhoneSheet>
+
+      <PhoneSheet
+        open={sheet === 'checkin' && canPost}
+        onClose={() => setSheet(null)}
+        title="Novo check-in"
+      >
+        {group && (
+          <RatsCheckinForm
+            group={group}
+            groups={openGroups}
+            checkins={checkins}
+            startWithWorkout={fromWorkout}
+            onPosted={(message) => {
+              setSheet(null)
+              setPages([])
+              setView('feed')
+              setNotice(message)
+              scrollTo(0)
+            }}
+          />
+        )}
+      </PhoneSheet>
+
+      <PhoneSheet
+        open={Boolean(preview)}
+        onClose={() => setPreviewId(null)}
+        title={preview?.name ?? ''}
+      >
+        {preview && (
+          <GroupPreview
+            group={preview}
+            onJoin={() => join(preview)}
+            onCancel={() => cancelRequest(preview.id, me.id)}
+          />
+        )}
+      </PhoneSheet>
+
+      <PhoneSheet open={sheet === 'sair'} onClose={() => setSheet(null)} title="Sair do grupo?">
+        <p className="mb-4 text-sm leading-6">
+          Você sai do ranking e do chat de {group?.name}. Seus check-ins ficam guardados e voltam a
+          contar se você entrar de novo.
+        </p>
+        <RatsButton
+          className="w-full"
+          onClick={() => {
+            if (!group) return
+            removeMember(group.id, me.id)
+            setChosenId(null)
+            setView('feed')
+            setSheet(null)
+            setNotice(`Você saiu de ${group.name}.`)
+          }}
+        >
+          Sair do grupo
+        </RatsButton>
+      </PhoneSheet>
+
+      <PhoneSheet
+        open={sheet === 'apagar' && Boolean(checkin)}
+        onClose={() => setSheet(null)}
+        title="Apagar check-in?"
+      >
+        <p className="mb-4 text-sm leading-6">
+          Os pontos dele saem do ranking. Não dá para desfazer.
+        </p>
+        <RatsButton
+          className="w-full"
+          onClick={() => {
+            if (!checkin) return
+            deleteCheckin(checkin.id)
+            setSheet(null)
+            back()
+            setNotice('Check-in apagado.')
+          }}
+        >
+          Apagar check-in
+        </RatsButton>
+      </PhoneSheet>
+    </div>
+  )
+}
+
+function GroupLine({
+  group,
+  detail,
+  current,
+  onClick,
+}: {
+  group: RatsGroup
+  detail: string
+  current?: boolean
+  onClick: () => void
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        aria-current={current ? 'true' : undefined}
+        className={cx(
+          'flex min-h-16 w-full items-center gap-3 rounded-xl py-2 text-left text-sm',
+          focusRing,
+        )}
+      >
+        <RatsPhoto src={group.cover} className="size-12 shrink-0 rounded-xl" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold [overflow-wrap:anywhere]">{group.name}</span>
+          <span className="block text-white/75">{detail}</span>
+        </span>
+        <Icon
+          name={current ? 'check' : 'chevronRight'}
+          className={cx('size-5 shrink-0', current && 'text-[var(--app-gold)]')}
+        />
+      </button>
+    </li>
+  )
+}
+
+function GroupBrowser({
+  groups,
+  mine,
+  currentId,
+  onPick,
+  onPreview,
+}: {
+  groups: RatsGroup[]
+  mine: RatsGroup[]
+  currentId?: string
+  onPick: (id: string) => void
+  onPreview: (id: string) => void
+}) {
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const waiting = groups.filter((item) =>
+    item.requests.some((request) => request.id === studentProfile.id),
+  )
+  const open = groups.filter(
+    (item) =>
+      item.listed &&
+      !inGroup(item) &&
+      !waiting.includes(item) &&
+      groupStatus(item) !== 'encerrado' &&
+      !item.blocked.some((person) => person.id === studentProfile.id),
+  )
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const found = findGroupByCode(code)
+    if (!found) return setError('Nenhum grupo com este código. Confira com a equipe.')
+    if (inGroup(found)) onPick(found.id)
+    else onPreview(found.id)
+  }
+  return (
+    <div className="space-y-5">
+      {mine.length > 0 && (
+        <ul className="divide-y divide-[var(--app-line)]">
+          {mine.map((item) => (
+            <GroupLine
+              key={item.id}
+              group={item}
+              detail={statusText(item)}
+              current={item.id === currentId}
+              onClick={() => onPick(item.id)}
+            />
+          ))}
+        </ul>
+      )}
+      {waiting.length > 0 && (
+        <section>
+          <h3 className="text-sm font-semibold text-white/70">Aguardando aprovação</h3>
+          <ul className="divide-y divide-[var(--app-line)]">
+            {waiting.map((item) => (
+              <GroupLine
+                key={item.id}
+                group={item}
+                detail="A equipe ainda vai responder"
+                onClick={() => onPreview(item.id)}
+              />
             ))}
           </ul>
-          <h2 className="mb-2 text-base font-bold">Desafios</h2>
-          <ul className="divide-y divide-[var(--app-line)] rounded-xl bg-[var(--app-card)]">
-            {challenges.map((item) => {
-              const { start, end } = bounds(item)
-              const today = dateKey()
-              const status = end < today ? 'Encerrado' : start > today ? 'Em breve' : 'Em andamento'
-              return (
-                <li key={item.id}>
-                  <button type="button" data-rats-id={item.id}
-                    ref={(node) => { if (node) triggers.current.set(item.id, node); else triggers.current.delete(item.id) }}
-                    onClick={() => selectGroup(item.id)}
-                    className={groupRow}>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-semibold [overflow-wrap:anywhere]">{item.title}</span>
-                      <span className="block text-sm text-white/80">{demo.joined?.includes(item.id) ? 'Participando' : status}</span>
-                    </span>
-                    <Icon name="chevronRight" className="size-5 shrink-0" />
-                  </button>
-                </li>
-              )
-            })}
+        </section>
+      )}
+      {open.length > 0 && (
+        <section>
+          <h3 className="text-sm font-semibold text-white/70">Você pode participar</h3>
+          <ul className="divide-y divide-[var(--app-line)]">
+            {open.map((item) => (
+              <GroupLine
+                key={item.id}
+                group={item}
+                detail={statusText(item)}
+                onClick={() => onPreview(item.id)}
+              />
+            ))}
           </ul>
-          {!challenges.length && <p className="text-sm">Ainda não há desafios para participar.</p>}
+        </section>
+      )}
+      <form onSubmit={submit} className="space-y-2">
+        <label className="block text-sm font-medium">
+          Tem um código de convite?
+          <span className="mt-1 flex gap-2">
+            <input
+              className={cx(
+                fieldBase,
+                'w-full tracking-widest uppercase placeholder:tracking-normal placeholder:normal-case',
+              )}
+              value={code}
+              maxLength={12}
+              autoComplete="off"
+              autoCapitalize="characters"
+              placeholder="Ex.: ELEVN3"
+              onChange={(event) => {
+                setCode(event.target.value)
+                setError('')
+              }}
+            />
+            <RatsButton type="submit" disabled={!code.trim()}>
+              Buscar
+            </RatsButton>
+          </span>
+        </label>
+        {error && (
+          <p role="alert" className="text-sm text-[var(--app-red)]">
+            {error}
+          </p>
+        )}
+      </form>
+    </div>
+  )
+}
+
+function GroupPreview({
+  group,
+  onJoin,
+  onCancel,
+}: {
+  group: RatsGroup
+  onJoin: () => void
+  onCancel: () => void
+}) {
+  const waiting = group.requests.some((item) => item.id === studentProfile.id)
+  const people = group.members.filter((item) => item.role !== 'admin').length
+  const ended = groupStatus(group) === 'encerrado'
+  return (
+    <div className="space-y-4">
+      <RatsPhoto src={group.cover} className="aspect-[2/1] w-full rounded-2xl" />
+      <p className="text-sm font-medium">
+        {group.kind === 'clube'
+          ? 'Clube, sem data para acabar'
+          : `${formatDay(group.start)} a ${formatDay(group.end!)}`}
+        {' · '}
+        {people} {people === 1 ? 'participante' : 'participantes'}
+      </p>
+      {group.description && <p className="text-sm leading-6">{group.description}</p>}
+      <GroupRules group={group} />
+      {ended ? (
+        <p className="text-sm">Este desafio já terminou.</p>
+      ) : waiting ? (
+        <>
+          <p role="status" className="text-sm font-medium">
+            Pedido enviado. Você entra assim que a equipe aprovar.
+          </p>
+          <RatsButton tone="secondary" className="w-full" onClick={onCancel}>
+            Cancelar pedido
+          </RatsButton>
         </>
+      ) : (
+        <RatsButton className="w-full" onClick={onJoin}>
+          {group.access === 'aberto' ? 'Participar' : 'Pedir para entrar'}
+        </RatsButton>
       )}
     </div>
   )
 }
 
-function RatsDetail({ challenge, feed, joined, headingRef }: {
-  challenge: GymRatsChallenge
-  feed: GymRatsCheckinPost[]
-  joined: boolean
-  headingRef: React.RefObject<HTMLHeadingElement | null>
+function Details({
+  group,
+  onMember,
+  onLeave,
+}: {
+  group: RatsGroup
+  onMember: (id: string) => void
+  onLeave: () => void
 }) {
-  const [panel, setPanel] = useState<'join' | 'checkin' | null>(null)
-  const [view, setView] = useState<'ranking' | 'feed'>('ranking')
-  const [code, setCode] = useState('')
-  const [wrongCode, setWrongCode] = useState(false)
-  const settings = challenge.settings ?? defaultRatsSettings
-  const { start, end } = bounds(challenge)
-  const today = dateKey()
-  const closed = end < today
-  const active = start <= today && !closed
-  const ranking = ratsRanking(challenge, feed, challenge.id === initialChallenges[0].id ? initialGymRatsLeaderboard : [])
-  const posts = feed.filter((item) => item.challengeId === challenge.id && (item.status !== 'reprovado' || item.studentName === studentProfile.name))
-  const unit = ratsScoreUnit(settings)
-  const dayMs = 86_400_000
-  const startMs = Date.parse(start)
-  const total = Math.max(1, (Date.parse(end) - startMs) / dayMs + 1)
-  const elapsed = Math.min(total, Math.max(0, (Date.parse(today) - startMs) / dayMs + 1))
-  const prizes = [challenge.prizeFirst, challenge.prizeSecond, challenge.prizeThird]
-
-  function join() {
-    updateRatsDemo((current) => ({ ...current, joined: [...new Set([...(current.joined ?? []), challenge.id])] }))
-    setPanel(null)
-  }
-
   return (
-    <>
-      <header className="space-y-3">
-        <h1 ref={headingRef} tabIndex={-1} className={`text-[1.65rem] leading-tight font-bold tracking-tight [overflow-wrap:anywhere] ${focus}`}>{challenge.title}</h1>
-        <div className="space-y-1.5">
-          <div role="progressbar" aria-label="Dias do desafio" aria-valuemin={0} aria-valuemax={total} aria-valuenow={elapsed}
-            className="h-2.5 overflow-hidden rounded-sm bg-[#dededb]">
-            <div className="h-full rounded-sm bg-[var(--app-gold)]" style={{ width: `${100 * elapsed / total}%` }} />
-          </div>
-          <p className="flex flex-wrap justify-between gap-x-3 text-sm tabular-nums">
-            <span>Início: {dateLabel.format(new Date(`${start}T12:00`))}</span>
-            <span>Fim: {dateLabel.format(new Date(`${end}T12:00`))}</span>
-          </p>
-        </div>
-        {challenge.description && <p className="text-sm leading-6 [overflow-wrap:anywhere]">{challenge.description}</p>}
-        {!joined && !closed && <GoldButton className={focus} onClick={() => settings.inviteCode ? setPanel('join') : join()}>Participar</GoldButton>}
-        {joined && active && <GoldButton className={focus} onClick={() => setPanel('checkin')}>Fazer check-in</GoldButton>}
-        {(challenge.rules.some(Boolean) || prizes.some(Boolean)) && (
-          <details className="border-b border-[var(--app-line)]">
-            <summary className={`min-h-11 cursor-pointer rounded py-3 text-sm font-semibold ${focus}`}>Regras e prêmios</summary>
-            <ul className="list-disc space-y-1 pb-3 pl-5 text-sm [overflow-wrap:anywhere]">
-              {challenge.rules.filter(Boolean).map((rule, index) => <li key={`rule-${index}`}>{rule}</li>)}
-              {prizes.map((prize, index) => prize && <li key={`prize-${index}`}>{index + 1}º lugar: {prize}</li>)}
-            </ul>
-          </details>
-        )}
-      </header>
-      <div className="mt-4 mb-3 flex gap-4 border-b border-[var(--app-line)]" role="group" aria-label="Conteúdo do desafio">
-        {(['ranking', 'feed'] as const).map((item) => (
-          <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)}
-            className={`${secondary} rounded-none border-b-2 ${view === item ? 'border-[var(--app-gold)] text-[var(--app-gold)]' : 'border-transparent'}`}>
-            {item === 'ranking' ? 'Ranking' : 'Mural'}
-          </button>
-        ))}
-      </div>
-      <section aria-label={view === 'ranking' ? 'Ranking individual' : 'Mural de check-ins'} className="rounded-xl bg-[var(--app-card)] px-4">
-        {view === 'ranking' ? (
-          ranking.length ? <ol className="divide-y divide-[var(--app-line)]">
-            {ranking.map((member, index) => (
-              <li key={member.id} className="flex items-center gap-3 py-3 text-sm">
-                <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-[var(--app-card-2)] font-semibold">{member.name.slice(0, 1)}</span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]"><strong className="block">{member.name}</strong>{number.format(member.points)} {unit}</span>
-                <strong className="shrink-0 text-base tabular-nums">{index + 1}º</strong>
-              </li>
-            ))}
-          </ol> : <p className="py-4 text-sm">O ranking aparece com os primeiros check-ins.</p>
-        ) : (
-          posts.length ? <ul className="divide-y divide-[var(--app-line)]">
-            {posts.map((post) => (
-              <li key={post.id} className="space-y-1 py-3 text-sm">
-                <p className="font-semibold">{post.studentName} · {post.activityKind}</p>
-                <p>{post.note || post.title}{post.minutes ? ` · ${post.minutes} min` : ''}</p>
-                {post.photoUrl4x3 && <CheckinPhoto src={post.photoUrl4x3} />}
-                {post.status === 'reprovado' && <p className="text-[var(--app-red)]">Reprovado: {post.rejectReason}</p>}
-              </li>
-            ))}
-          </ul> : <p className="py-4 text-sm">Ainda não há check-ins neste desafio.</p>
-        )}
+    <div className="space-y-5">
+      <section className="space-y-2">
+        <p className="text-sm font-semibold">
+          {group.kind === 'clube'
+            ? `Clube desde ${formatDay(group.start)}. O ranking recomeça toda semana, mês e ano.`
+            : `Desafio de ${formatDay(group.start)} a ${formatDay(group.end!)}`}
+        </p>
+        {group.description && <p className="text-sm leading-6">{group.description}</p>}
       </section>
-      <PhoneSheet open={panel !== null} onClose={() => setPanel(null)} title={panel === 'join' ? 'Entrar por convite' : 'Registrar check-in'}>
-        {panel === 'join' && (
-          <form className="space-y-3" onSubmit={(event) => {
-            event.preventDefault()
-            if (code.trim().toLowerCase() !== settings.inviteCode.toLowerCase()) setWrongCode(true)
-            else join()
-          }}>
-            <label className="block text-sm">Código de convite
-              <input className={field} required maxLength={24} value={code} onChange={(event) => { setCode(event.target.value); setWrongCode(false) }} />
-            </label>
-            {wrongCode && <p role="alert" className="text-sm text-[var(--app-red)]">O código não corresponde a este desafio.</p>}
-            <GoldButton type="submit" className={focus}>Entrar</GoldButton>
-          </form>
-        )}
-        {panel === 'checkin' && <RatsCheckinForm challenge={challenge} onSaved={() => { setView('feed'); setPanel(null) }} />}
-      </PhoneSheet>
-    </>
-  )
-}
-
-function CheckinPhoto({ src }: { src: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return <p className="rounded-xl bg-[var(--app-card-2)] p-3">Foto indisponível</p>
-  // Check-in previews can be local data URLs, not CMS media.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="Foto do check-in" onError={() => setFailed(true)} className="aspect-[4/3] w-full rounded-xl object-cover" />
-}
-
-function RatsCheckinForm({ challenge, onSaved }: { challenge: GymRatsChallenge; onSaved: () => void }) {
-  const settings = challenge.settings ?? defaultRatsSettings
-  const [activityId, setActivityId] = useState(challenge.activities[0]?.id ?? '')
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const activity = challenge.activities.find((item) => item.id === activityId)
-  const { start, end } = bounds(challenge)
-  const earliest = [start, dateKey(relativeDate(-settings.backlogDays))].sort()[1]
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (saving) return
-    const form = new FormData(event.currentTarget)
-    const note = String(form.get('note') ?? '').trim()
-    const activityDate = String(form.get('date') || dateKey())
-    const minutes = Number(form.get('minutes') ?? 0)
-    const file = form.get('photo')
-    if (!activity || activityDate < earliest || activityDate > end || activityDate > dateKey()) {
-      setError('Escolha uma atividade e uma data dentro do período permitido.')
-      return
-    }
-    if (settings.scoring === 'minutes' && (!Number.isInteger(minutes) || minutes < 1 || minutes > 1440)) {
-      setError('Informe a duração em minutos.')
-      return
-    }
-    if (activity.requiresPhoto && !(file instanceof File && file.size)) {
-      setError('Adicione uma foto para esta atividade.')
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      let photo = ''
-      if (file instanceof File && file.size) {
-        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1_000_000) {
-          setError('Use uma imagem JPG, PNG ou WebP de até 1 MB.')
-          return
-        }
-        photo = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader()
-          reader.onerror = reject
-          reader.onload = () => resolve(String(reader.result))
-          reader.readAsDataURL(file)
-        })
-      }
-      const post: GymRatsCheckinPost = {
-        id: `rats-${crypto.randomUUID()}`, challengeId: challenge.id, studentName: studentProfile.name,
-        studentAvatar: studentProfile.avatar, activityId, activityKind: activity.name, activityIcon: activity.icon,
-        workoutOrMealTag: 'Check-in do aluno', pointsEarned: activity.points, title: activity.name, note,
-        photoUrl4x3: photo, timeLabel: 'Agora', postedAtIso: new Date().toISOString(), activityDate,
-        minutes, status: 'aprovado', cheersCount: 0, studentCheckin: true,
-      }
-      updateRatsDemo((current) => {
-        const feed = current.feed ?? initialGymRatsFeed.map(ratsPostDates)
-        const count = feed.filter((item) => item.studentCheckin && item.challengeId === challenge.id &&
-          item.studentName === studentProfile.name && item.activityId === activityId &&
-          item.activityDate === activityDate && item.status !== 'reprovado').length
-        if (count >= activity.dailyLimit) throw new Error('daily-limit')
-        return { ...current, feed: [post, ...feed] }
-      })
-      onSaved()
-    } catch (error) {
-      setError(error instanceof Error && error.message === 'daily-limit'
-        ? 'Você já atingiu o limite diário de check-ins para esta atividade.'
-        : 'Não foi possível ler a foto. Tente novamente.')
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-3">
-      <label className="block text-sm">Atividade
-        <select className={field} required value={activityId} onChange={(event) => setActivityId(event.target.value)}>
-          {challenge.activities.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </select>
-      </label>
-      {activity?.rule && <p className="text-sm">{activity.rule}</p>}
-      {settings.backlogDays > 0 && (
-        <label className="block text-sm">Data da atividade
-          <input className={field} name="date" type="date" min={earliest} max={dateKey()} defaultValue={dateKey()} required />
-        </label>
-      )}
-      {settings.scoring === 'minutes' && (
-        <label className="block text-sm">Duração (min)
-          <input className={field} name="minutes" type="number" min={1} max={1440} required />
-        </label>
-      )}
-      <label className="block text-sm">Foto {activity?.requiresPhoto ? '(obrigatória)' : '(opcional)'}
-        <input className={`${field} py-2`} name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
-      </label>
-      <label className="block text-sm">Comentário (opcional)<textarea className={`${field} py-2`} rows={2} name="note" maxLength={300} /></label>
-      {error && <p role="alert" className="text-sm text-[var(--app-red)]">{error}</p>}
-      <GoldButton type="submit" disabled={saving} className={focus}>{saving ? 'Salvando…' : 'Salvar check-in'}</GoldButton>
-    </form>
+      <section>
+        <h2 className="mb-2 text-base font-bold">Regras</h2>
+        <GroupRules group={group} />
+      </section>
+      <section>
+        <h2 className="mb-2 text-base font-bold">Convidar</h2>
+        <InviteBox group={group} />
+      </section>
+      <section>
+        <h2 className="mb-2 text-base font-bold">Participantes ({group.members.length})</h2>
+        <ul className={cx(panelClass, 'divide-y divide-[var(--app-line)] px-4')}>
+          {group.members.map((item) => (
+            <li key={item.id}>
+              <button
+                type="button"
+                disabled={item.role === 'admin'}
+                onClick={() => onMember(item.id)}
+                className={cx(
+                  'flex min-h-14 w-full items-center gap-3 text-left text-sm',
+                  focusRing,
+                )}
+              >
+                <RatsAvatar person={item} />
+                <span className="flex-1 font-medium">{item.name}</span>
+                {item.role !== 'aluno' && (
+                  <span className="text-white/70">
+                    {item.role === 'admin' ? 'Admin' : 'Moderador'}
+                  </span>
+                )}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <RatsButton tone="quiet" className="w-full" onClick={onLeave}>
+        Sair do grupo
+      </RatsButton>
+    </div>
   )
 }

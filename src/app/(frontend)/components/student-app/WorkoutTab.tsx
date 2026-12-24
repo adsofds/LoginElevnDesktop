@@ -1073,7 +1073,7 @@ function WhatsAppMark({ className }: { className?: string }) {
 /* ---------------------------------------------------------------- Summary */
 
 export function SummaryScreen() {
-  const { setTab, push } = useStudentApp()
+  const { setTab, push, openRatsCheckin } = useStudentApp()
   const done = useDoneWorkouts().find((item) => item.key === 'hoje')
   if (!done) return null
 
@@ -1098,10 +1098,13 @@ export function SummaryScreen() {
       <CoachWhatsAppButton className="mt-4" />
 
       <div className="mt-5 space-y-2">
+        <GoldButton onClick={openRatsCheckin}>Fazer check-in no Elevn Rats</GoldButton>
         <GhostButton className="w-full" onClick={() => push({ name: 'done', key: 'hoje' })}>
           Ver séries do treino
         </GhostButton>
-        <GoldButton onClick={() => setTab('inicio')}>Voltar ao início</GoldButton>
+        <GhostButton className="w-full" onClick={() => setTab('inicio')}>
+          Voltar ao início
+        </GhostButton>
       </div>
     </div>
   )
