@@ -4,6 +4,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useRats } from '@/lib/rats/store'
 import { studentDirectory } from './StudentsWorkspace'
 import { Count, Kbd } from './ui/Badge'
 import { Button } from './ui/Button'
@@ -372,6 +373,7 @@ function NewMenu() {
 
 export default function AdminShell({ children }: { children: ReactNode }) {
   const { ready, activeTheme, siteForms } = usePanel()
+  const rats = useRats()
   const pathname = usePathname()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -429,6 +431,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const counts: Partial<Record<SectionId, number>> = {
     interno: siteForms.filter((form) => form.temperature === 'Quente').length,
     alunos: pendingCheckins,
+    // Students waiting for approval in restricted groups.
+    'elevn-rats': rats?.groups.reduce((sum, group) => sum + group.requests.length, 0) ?? 0,
   }
 
   const themeStyle = {

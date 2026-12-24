@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usePanel } from '../panel/PanelState'
+import { usePanel, useTrail } from '../panel/PanelState'
 import StudentApp, { type AppRoute, type AppTab } from '../student-app/StudentApp'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
@@ -113,6 +113,7 @@ function StatusBar() {
 /** Panel page: how the student app looks on a phone. The app itself is mobile only. */
 export default function AppAlunoView() {
   const { notifications } = usePanel()
+  useTrail([])
   const [current, setCurrent] = useState<Shortcut>(shortcuts[0].items[0])
   const [version, setVersion] = useState(0)
   const [copied, setCopied] = useState(false)

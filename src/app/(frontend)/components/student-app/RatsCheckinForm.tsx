@@ -11,7 +11,9 @@ import {
   photoInWindow,
   poseOf,
   verificationText,
+  roundPoint,
   type CheckinActivity,
+  type CheckinPlace,
   type RatsCheckin,
   type RatsGroup,
 } from '@/lib/rats/model'
@@ -110,6 +112,7 @@ export function RatsCheckinForm({
   )
   const [title, setTitle] = useState(begin ? workout!.title : '')
   const [note, setNote] = useState('')
+  const [place, setPlace] = useState<CheckinPlace | null>(null)
   const [date, setDate] = useState(today)
   const [minutes, setMinutes] = useState(begin ? String(workout!.minutes) : '')
   const [km, setKm] = useState('')
@@ -158,6 +161,14 @@ export function RatsCheckinForm({
     return null
   }
 
+  /** Last places the student used, newest first. */
+  const recentPlaces = checkins
+    .filter((item) => item.memberId === studentProfile.id && item.place?.name)
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((item) => item.place!)
+    .filter((item, index, all) => all.findIndex((other) => other.name === item.name) === index)
+    .slice(0, 3)
+
   const targets = groups.filter((item) => item.id === group.id || extra.includes(item.id))
   const window = checkinWindow(group, today)
   const pose = targets.some((item) => item.poseOfDay) ? poseOf(today) : null
@@ -184,6 +195,10 @@ export function RatsCheckinForm({
     memberId: studentProfile.id,
     title: title.trim(),
     note: note.trim(),
+    place:
+      place && (place.name.trim() || place.lat !== undefined)
+        ? { ...place, name: place.name.trim() }
+        : undefined,
     photo: proof?.photo ?? '',
     proof: proof?.kind ?? ('camera' as const),
     workoutAt: proof?.kind === 'treino' ? workout?.at : undefined,
@@ -436,6 +451,8 @@ export function RatsCheckinForm({
         />
       </label>
 
+      <PlaceField value={place} onChange={setPlace} recent={recentPlaces} />
+
       {window && window.from < window.to && proof.kind !== 'treino' && (
         <label className="block text-sm font-medium">
           Dia do treino
@@ -530,6 +547,121 @@ export function RatsCheckinForm({
         Postar
       </RatsButton>
     </form>
+  )
+}
+
+/** Optional place: a name, the phone's position (only when the student asks), or both. */
+function PlaceField({
+  value,
+  onChange,
+  recent,
+}: {
+  value: CheckinPlace | null
+  onChange: (value: CheckinPlace | null) => void
+  recent: CheckinPlace[]
+}) {
+  const [status, setStatus] = useState<'parado' | 'buscando' | 'negado' | 'falhou'>('parado')
+  // Typing goes on while the phone looks for the position: read the latest value then.
+  const latest = useRef(value)
+  latest.current = value
+  if (!value)
+    return (
+      <RatsButton
+        tone="secondary"
+        className="w-full"
+        onClick={() => {
+          setStatus('parado')
+          onChange({ name: '' })
+        }}
+      >
+        <Icon name="pin" className="size-5" /> Adicionar localização
+      </RatsButton>
+    )
+
+  const located = value.lat !== undefined
+  const locate = () => {
+    if (!navigator.geolocation) return setStatus('falhou')
+    setStatus('buscando')
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setStatus('parado')
+        // Removed while searching: leave it out.
+        if (latest.current)
+          onChange({
+            ...latest.current,
+            lat: roundPoint(coords.latitude),
+            lng: roundPoint(coords.longitude),
+          })
+      },
+      (problem) => setStatus(problem.code === problem.PERMISSION_DENIED ? 'negado' : 'falhou'),
+      { timeout: 15000, maximumAge: 300000 },
+    )
+  }
+  return (
+    <fieldset className="space-y-2">
+      <legend className="sr-only">Localização</legend>
+      <div className="flex items-end gap-2">
+        <label className="min-w-0 flex-1 text-sm font-medium">
+          Local
+          <input
+            className={fieldClass}
+            maxLength={60}
+            value={value.name}
+            placeholder="Ex.: Academia, parque, praia"
+            onChange={(event) => onChange({ ...value, name: event.target.value })}
+          />
+        </label>
+        <button
+          type="button"
+          aria-label="Tirar localização"
+          onClick={() => onChange(null)}
+          className={cx('grid size-11 shrink-0 place-items-center rounded-xl', focusRing)}
+        >
+          <Icon name="close" className="size-4" />
+        </button>
+      </div>
+      {!value.name && recent.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Locais recentes">
+          {recent.map((item) => (
+            <RatsButton
+              key={item.name}
+              tone="secondary"
+              className="px-3"
+              onClick={() => onChange(item)}
+            >
+              {item.name}
+            </RatsButton>
+          ))}
+        </div>
+      )}
+      {located ? (
+        <p className="flex items-center gap-2 text-sm" role="status">
+          <Icon name="check" className="size-4 shrink-0 text-[var(--app-gold)]" />
+          <span className="flex-1">Ponto aproximado marcado no mapa</span>
+          <RatsButton tone="quiet" className="px-2" onClick={() => onChange({ name: value.name })}>
+            Tirar ponto
+          </RatsButton>
+        </p>
+      ) : (
+        <RatsButton
+          tone="quiet"
+          className="-ml-2 px-2"
+          disabled={status === 'buscando'}
+          onClick={locate}
+        >
+          <Icon name="pin" className="size-5" />
+          {status === 'buscando' ? 'Buscando sua localização…' : 'Usar minha localização'}
+        </RatsButton>
+      )}
+      {(status === 'negado' || status === 'falhou') && !located && (
+        <p role="alert" className="text-sm text-[var(--app-red)]">
+          {status === 'negado'
+            ? 'O navegador bloqueou a localização. Libere o acesso ou digite o nome do lugar.'
+            : 'Não foi possível achar sua localização. Digite o nome do lugar.'}
+        </p>
+      )}
+      <p className="text-sm text-white/70">Quem está no grupo vê o local.</p>
+    </fieldset>
   )
 }
 

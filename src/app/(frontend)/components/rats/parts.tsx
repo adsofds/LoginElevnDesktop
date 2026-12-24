@@ -31,6 +31,8 @@ import {
   type RatsMember,
   type RatsMessage,
   type RatsPerson,
+  placeName,
+  placeUrl,
 } from '@/lib/rats/model'
 import {
   addComment,
@@ -372,6 +374,12 @@ export function CheckinList({
                           )}
                           <span className="shrink-0 tabular-nums">{formatTime(item.at)}</span>
                         </span>
+                        {item.place && (
+                          <span className="mt-0.5 flex items-center gap-1 text-sm text-white/70">
+                            <Icon name="pin" className="size-4 shrink-0" />
+                            <span className="truncate">{placeName(item.place)}</span>
+                          </span>
+                        )}
                         {item.removed ? (
                           <span className="mt-0.5 block text-sm font-medium text-[var(--app-red)]">
                             Removido pela equipe
@@ -513,6 +521,27 @@ export function CheckinDetail({
           <div className="flex justify-between gap-3 py-2.5">
             <dt>Treino</dt>
             <dd className="tabular-nums">{metrics.join(' · ')}</dd>
+          </div>
+        )}
+        {checkin.place && (
+          <div className="flex justify-between gap-3 py-2.5">
+            <dt>Local</dt>
+            <dd className="min-w-0 text-right [overflow-wrap:anywhere]">
+              {placeName(checkin.place)}
+              {placeUrl(checkin.place) && (
+                <a
+                  href={placeUrl(checkin.place)!}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cx(
+                    'ml-2 inline-block rounded font-semibold text-[var(--app-gold)] underline underline-offset-2',
+                    focusRing,
+                  )}
+                >
+                  Ver no mapa
+                </a>
+              )}
+            </dd>
           </div>
         )}
         <div className="flex justify-between gap-3 py-2.5">

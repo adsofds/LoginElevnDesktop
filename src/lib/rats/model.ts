@@ -158,6 +158,19 @@ export type RatsGroup = {
 
 export type CheckinActivity = { activityId: string; minutes?: number; km?: number }
 export type RatsComment = { id: string; memberId: string; name: string; text: string; at: string }
+/** Where the workout was. The point is rounded to about 100 m (`roundPoint`). */
+export type CheckinPlace = { name: string; lat?: number; lng?: number }
+
+/** Three decimals, about 100 m: enough to find the gym without giving an exact address. */
+export const roundPoint = (value: number) => Math.round(value * 1000) / 1000
+
+export const placeName = (place: CheckinPlace) => place.name || 'Local no mapa'
+
+export const placeUrl = (place: CheckinPlace) =>
+  place.lat === undefined || place.lng === undefined
+    ? null
+    : `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`
+
 export type RatsCheckin = {
   id: string
   groupId: string
@@ -176,6 +189,7 @@ export type RatsCheckin = {
   km?: number
   steps?: number
   kcal?: number
+  place?: CheckinPlace
   activities: CheckinActivity[]
   reactions: Record<string, string[]>
   comments: RatsComment[]

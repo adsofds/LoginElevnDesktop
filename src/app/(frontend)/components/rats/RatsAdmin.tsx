@@ -25,6 +25,9 @@ import {
   useRats,
 } from '@/lib/rats/store'
 import { ratsTheme } from '../student-app/ui'
+import { useTrail } from '../panel/PanelState'
+import { useUrlQuery } from '../panel/useUrlQuery'
+import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 import { Menu } from '../ui/Menu'
@@ -60,28 +63,37 @@ import {
   Segments,
 } from './parts'
 
-type AdminTab = 'feed' | 'ranking' | 'chat' | 'membros' | 'config'
+/** Also the ?aba= values in the URL. */
+type AdminTab = 'feed' | 'ranking' | 'chat' | 'alunos' | 'configuracoes'
 type Page = { type: 'checkin' | 'aluno'; id: string }
 
 const compete = (group: RatsGroup) => group.members.filter((item) => item.role !== 'admin').length
 
-/** Elevn Rats in the panel: groups on the left, the chosen group on the right. */
+/**
+ * Elevn Rats page of the panel: groups on the left, the chosen group on the right. The
+ * group, the tab and the creation flow live in the URL (?grupo=, ?aba=, ?novo=grupo).
+ */
 export default function RatsAdmin() {
   const data = useRats()
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [creating, setCreating] = useState(false)
-  const [tab, setTab] = useState<AdminTab>('feed')
+  const query = useUrlQuery()
   const [notice, setNotice] = useState('')
+  const creating = query.get('novo') === 'grupo'
+  const tab = (query.get('aba') ?? 'feed') as AdminTab
+  const selected = data?.groups.find((item) => item.id === query.get('grupo')) ?? data?.groups[0]
+  useTrail(creating ? ['Novo grupo'] : selected ? [selected.name] : [])
 
   if (!data)
     return <div className="h-96 rounded-2xl bg-subtle" aria-busy="true" aria-label="Carregando" />
 
   const { groups, checkins, messages } = data
-  const group = groups.find((item) => item.id === selectedId) ?? groups[0]
+  const group = selected
   const select = (id: string, nextTab: AdminTab = 'feed') => {
-    setSelectedId(id)
-    setTab(nextTab)
-    setCreating(false)
+    query.set({ grupo: id, aba: nextTab === 'feed' ? null : nextTab, novo: null })
+    setNotice('')
+  }
+  const setTab = (next: AdminTab) => query.set({ aba: next === 'feed' ? null : next })
+  const setCreating = (open: boolean) => {
+    query.set({ novo: open ? 'grupo' : null })
     setNotice('')
   }
   const sections: { title: string; items: RatsGroup[] }[] = [
@@ -104,127 +116,128 @@ export default function RatsAdmin() {
   ].filter((section) => section.items.length)
 
   return (
-    <div
-      style={ratsTheme}
-      className="grid rounded-2xl bg-[var(--app-bg)] text-white ring-1 ring-[var(--app-card-ring)] lg:grid-cols-[280px_minmax(0,1fr)]"
-    >
-      <aside className="border-b border-[var(--app-line)] p-4 lg:border-r lg:border-b-0">
-        <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="text-xl font-bold tracking-tight">Elevn Rats</h2>
-          <RatsButton
-            className="px-3"
-            onClick={() => {
-              setCreating(true)
-              setNotice('')
-            }}
-          >
-            <Icon name="plus" className="size-4" /> Novo grupo
-          </RatsButton>
-        </div>
-        <nav aria-label="Grupos" className="space-y-4">
-          {sections.map((section) => (
-            <section key={section.title}>
-              <h3 className="mb-1 px-2 text-sm font-medium text-white/70">{section.title}</h3>
-              <ul className="space-y-0.5">
-                {section.items.map((item) => {
-                  const current = !creating && item.id === group?.id
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        aria-current={current ? 'true' : undefined}
-                        onClick={() => select(item.id)}
-                        className={cx(
-                          'flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left text-sm',
-                          focusRing,
-                          current
-                            ? 'bg-[var(--app-card)] ring-1 ring-[var(--app-card-ring)] ring-inset'
-                            : 'hover:bg-[var(--app-card-2)]',
-                        )}
-                      >
-                        <RatsPhoto src={item.cover} className="size-11 shrink-0 rounded-lg" />
-                        <span className="min-w-0 flex-1">
-                          <span className="line-clamp-2 leading-5 font-semibold">{item.name}</span>
-                          <span className="block text-white/70">
-                            {compete(item)} {compete(item) === 1 ? 'aluno' : 'alunos'}
+    <section>
+      <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[32px] leading-[38px] font-semibold tracking-[-0.02em] text-ink">
+          Elevn Rats
+        </h1>
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          <Icon name="plus" className="size-4" /> Novo grupo
+        </Button>
+      </header>
+      <div
+        style={ratsTheme}
+        className="grid rounded-2xl bg-[var(--app-bg)] text-white ring-1 ring-[var(--app-card-ring)] lg:grid-cols-[280px_minmax(0,1fr)]"
+      >
+        <aside className="border-b border-[var(--app-line)] p-4 lg:border-r lg:border-b-0">
+          <nav aria-label="Grupos" className="space-y-4">
+            {sections.map((section) => (
+              <section key={section.title}>
+                <h3 className="mb-1 px-2 text-sm font-medium text-white/70">{section.title}</h3>
+                <ul className="space-y-0.5">
+                  {section.items.map((item) => {
+                    const current = !creating && item.id === group?.id
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          aria-current={current ? 'true' : undefined}
+                          onClick={() => select(item.id)}
+                          className={cx(
+                            'flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left text-sm',
+                            focusRing,
+                            current
+                              ? 'bg-[var(--app-card)] ring-1 ring-[var(--app-card-ring)] ring-inset'
+                              : 'hover:bg-[var(--app-card-2)]',
+                          )}
+                        >
+                          <RatsPhoto src={item.cover} className="size-11 shrink-0 rounded-lg" />
+                          <span className="min-w-0 flex-1">
+                            <span className="line-clamp-2 leading-5 font-semibold">
+                              {item.name}
+                            </span>
+                            <span className="block text-white/70">
+                              {compete(item)} {compete(item) === 1 ? 'aluno' : 'alunos'}
+                            </span>
                           </span>
-                        </span>
-                        {item.requests.length > 0 && (
-                          <span
-                            className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--app-gold)] px-1.5 text-xs font-semibold text-[#fff]"
-                            title="Pedidos para entrar"
-                          >
-                            {item.requests.length}
-                            <span className="sr-only"> pedidos para entrar</span>
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </section>
-          ))}
-          {!groups.length && (
-            <p className="px-2 text-sm text-white/70">
-              Nenhum grupo ainda. Crie um desafio ou um clube.
-            </p>
-          )}
-        </nav>
-      </aside>
+                          {item.requests.length > 0 && (
+                            <span
+                              className="grid h-6 min-w-6 place-items-center rounded-full bg-[var(--app-gold)] px-1.5 text-xs font-semibold text-[#fff]"
+                              title="Pedidos para entrar"
+                            >
+                              {item.requests.length}
+                              <span className="sr-only"> pedidos para entrar</span>
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))}
+            {!groups.length && (
+              <p className="px-2 text-sm text-white/70">
+                Nenhum grupo ainda. Crie um desafio ou um clube.
+              </p>
+            )}
+          </nav>
+        </aside>
 
-      <div className="min-w-0 p-4 sm:p-6">
-        {notice && (
-          <div
-            role="status"
-            className="mb-4 flex items-center gap-2 rounded-xl bg-[var(--app-gold)]/8 py-1 pr-1 pl-3 text-sm font-medium"
-          >
-            <span className="flex-1">{notice}</span>
-            <RatsButton tone="quiet" className="px-3" onClick={() => setNotice('')}>
-              Fechar
-            </RatsButton>
-          </div>
-        )}
-        {creating ? (
-          <GroupWizard
-            onCancel={() => setCreating(false)}
-            onCreated={(created) => {
-              select(created.id, 'membros')
-              setNotice(`${created.name} criado. Agora convide os alunos.`)
-            }}
-          />
-        ) : group ? (
-          <GroupPanel
-            key={group.id}
-            group={group}
-            checkins={checkins}
-            messages={messages}
-            tab={tab}
-            setTab={setTab}
-            notify={setNotice}
-            onRestarted={(created) => {
-              select(created.id)
-              setNotice(`${created.name} recomeçou hoje, com os mesmos alunos e o ranking zerado.`)
-            }}
-            onDeleted={(name) => {
-              setSelectedId(null)
-              setTab('feed')
-              setNotice(`${name} foi excluído.`)
-            }}
-          />
-        ) : (
-          <div className="space-y-4 py-10 text-center">
-            <p className="text-sm">Crie o primeiro grupo para os alunos competirem.</p>
-            <div className="flex justify-center gap-2">
-              <RatsButton onClick={() => setCreating(true)}>Novo grupo</RatsButton>
-              <RatsButton tone="secondary" onClick={resetRats}>
-                Usar dados de exemplo
+        <div className="min-w-0 p-4 sm:p-6">
+          {notice && (
+            <div
+              role="status"
+              className="mb-4 flex items-center gap-2 rounded-xl bg-[var(--app-gold)]/8 py-1 pr-1 pl-3 text-sm font-medium"
+            >
+              <span className="flex-1">{notice}</span>
+              <RatsButton tone="quiet" className="px-3" onClick={() => setNotice('')}>
+                Fechar
               </RatsButton>
             </div>
-          </div>
-        )}
+          )}
+          {creating ? (
+            <GroupWizard
+              onCancel={() => setCreating(false)}
+              onCreated={(created) => {
+                select(created.id, 'alunos')
+                setNotice(`${created.name} criado. Agora convide os alunos.`)
+              }}
+            />
+          ) : group ? (
+            <GroupPanel
+              key={group.id}
+              group={group}
+              checkins={checkins}
+              messages={messages}
+              tab={tab}
+              setTab={setTab}
+              notify={setNotice}
+              onRestarted={(created) => {
+                select(created.id)
+                setNotice(
+                  `${created.name} recomeçou hoje, com os mesmos alunos e o ranking zerado.`,
+                )
+              }}
+              onDeleted={(name) => {
+                query.set({ grupo: null, aba: null }, { replace: true })
+                setNotice(`${name} foi excluído.`)
+              }}
+            />
+          ) : (
+            <div className="space-y-4 py-10 text-center">
+              <p className="text-sm">Crie o primeiro grupo para os alunos competirem.</p>
+              <div className="flex justify-center gap-2">
+                <RatsButton onClick={() => setCreating(true)}>Novo grupo</RatsButton>
+                <RatsButton tone="secondary" onClick={resetRats}>
+                  Usar dados de exemplo
+                </RatsButton>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -353,6 +366,8 @@ function GroupPanel({
   const [pages, setPages] = useState<Page[]>([])
   const [deleting, setDeleting] = useState(false)
   const topRef = useRef<HTMLDivElement>(null)
+  // The back button can change the tab too: close whatever was open inside it.
+  useEffect(() => setPages([]), [tab])
   const credited = creditScores(group, checkins)
   const page = pages[pages.length - 1]
   const checkin = page?.type === 'checkin' && checkins.find((item) => item.id === page.id)
@@ -365,8 +380,8 @@ function GroupPanel({
     { id: 'feed', label: 'Feed' },
     { id: 'ranking', label: 'Ranking' },
     ...(group.chatEnabled ? [{ id: 'chat' as const, label: 'Chat' }] : []),
-    { id: 'membros', label: 'Alunos', count: group.requests.length },
-    { id: 'config', label: 'Configurações' },
+    { id: 'alunos', label: 'Alunos', count: group.requests.length },
+    { id: 'configuracoes', label: 'Configurações' },
   ]
   const current = tabs.some((item) => item.id === tab) ? tab : 'feed'
 
@@ -433,7 +448,7 @@ function GroupPanel({
         composerClassName="border-t border-[var(--app-line)] pt-3"
       />
     )
-  } else if (current === 'membros') {
+  } else if (current === 'alunos') {
     content = (
       <Members
         group={group}
