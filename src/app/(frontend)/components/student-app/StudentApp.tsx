@@ -23,10 +23,12 @@ import { AccountTab, NotificationsScreen, PhotosScreen } from './AccountTab'
 import { DietTab } from './DietTab'
 import type { DoneExercise } from './history'
 import { HomeTab } from './HomeTab'
+import { RatsScreen } from './RatsScreen'
 import { ShareStudio } from './ShareStudio'
 import {
   appTheme,
   appThemes,
+  ratsTheme,
   formatClock,
   SheetHostContext,
   type AppThemeMode,
@@ -42,7 +44,7 @@ import {
   WorkoutTab,
 } from './WorkoutTab'
 
-export type AppTab = 'inicio' | 'treino' | 'dieta' | 'conta'
+export type AppTab = 'inicio' | 'treino' | 'dieta' | 'rats' | 'conta'
 
 export type AppRoute =
   | { name: 'workout'; code: Workout['code'] }
@@ -103,6 +105,12 @@ type AppContextValue = {
   lastFinished: FinishedSession | null
   eatenMeals: string[]
   toggleMeal: (mealId: string) => void
+  waterEntries: number[]
+  addWater: (ml: number) => void
+  undoWater: () => void
+  cardioMinutes: number
+  weeklyCardioMinutes: number
+  saveCardio: (minutes: number) => void
   /** Profile photo (data URL or path); null shows the initials. */
   avatar: string | null
   setAvatar: (avatar: string | null) => void
@@ -111,12 +119,36 @@ type AppContextValue = {
   themePref: AppThemePref
   setThemePref: (pref: AppThemePref) => void
   themeMode: AppThemeMode
+  /** Set when a finished workout goes to Elevn Rats as a check-in. */
+  ratsCheckin: boolean
+  openRatsCheckin: () => void
+  clearRatsCheckin: () => void
 }
 
 const AVATAR_KEY = 'elevn-student-avatar'
 const THEME_KEY = 'elevn-app-tema'
+const DAILY_KEY = `elevn-habits-${studentProfile.id}`
+const emptyWaterEntries: number[] = []
+
+type DailyLog = { day: string; water: number[]; cardioMinutes: number }
+type WeeklyCardio = { week: string; minutes: Record<string, number> }
+
+function dailyStorageKey() {
+  return `${DAILY_KEY}:${window.location.pathname}`
+}
 
 const AppContext = createContext<AppContextValue | null>(null)
+
+function localDay(date = new Date()) {
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`
+}
+
+function weekOf(day: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  const monday = new Date(year, month - 1, date)
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+  return localDay(monday)
+}
 
 export function useStudentApp() {
   const value = useContext(AppContext)
@@ -128,6 +160,7 @@ const tabs: { id: AppTab; label: string; icon: string }[] = [
   { id: 'inicio', label: 'Início', icon: 'dashboard' },
   { id: 'treino', label: 'Treino', icon: 'training' },
   { id: 'dieta', label: 'Dieta', icon: 'meal' },
+  { id: 'rats', label: 'Elevn Rats', icon: 'trophy' },
   { id: 'conta', label: 'Conta', icon: 'settings' },
 ]
 
@@ -169,7 +202,12 @@ export default function StudentApp({
   const [session, setSession] = useState<Session | null>(null)
   const [lastFinished, setLastFinished] = useState<FinishedSession | null>(null)
   const [eatenMeals, setEatenMeals] = useState<string[]>(['cafe', 'lanche1'])
+  const [day, setDay] = useState(() => localDay())
+  const [dailyLog, setDailyLog] = useState<DailyLog | null>(null)
+  const [weeklyCardio, setWeeklyCardio] = useState<WeeklyCardio | null>(null)
   const [avatar, setAvatarState] = useState<string | null>(studentProfile.avatar)
+  const [ratsCheckin, setRatsCheckin] = useState(false)
+  const clearRatsCheckin = useCallback(() => setRatsCheckin(false), [])
   const [now, setNow] = useState(() => Date.now())
   // Client-only: the app shows "today", streaks and timers, which differ from build time.
   const [mounted, setMounted] = useState(false)
@@ -185,8 +223,62 @@ export default function StudentApp({
     } catch {
       /* storage unavailable: dark theme */
     }
+    try {
+      const raw = window.sessionStorage.getItem(dailyStorageKey())
+      const saved: DailyLog | null = raw ? JSON.parse(raw) : null
+      if (
+        saved?.day === localDay() &&
+        Array.isArray(saved.water) &&
+        saved.water.every((ml) => Number.isInteger(ml) && ml > 0 && ml <= 3000) &&
+        Number.isInteger(saved.cardioMinutes) &&
+        saved.cardioMinutes >= 0 &&
+        saved.cardioMinutes <= 1440
+      ) {
+        setDailyLog(saved)
+      }
+      const cardioRaw = window.sessionStorage.getItem(`${dailyStorageKey()}:cardio`)
+      const cardio: WeeklyCardio | null = cardioRaw ? JSON.parse(cardioRaw) : null
+      const today = localDay()
+      const week = weekOf(today)
+      if (
+        cardio?.week === week &&
+        cardio.minutes &&
+        Object.values(cardio.minutes).every(
+          (min) => Number.isInteger(min) && min >= 0 && min <= 1440,
+        )
+      ) {
+        setWeeklyCardio(cardio)
+      } else if (
+        saved?.day === today &&
+        Number.isInteger(saved.cardioMinutes) &&
+        saved.cardioMinutes > 0 &&
+        saved.cardioMinutes <= 1440
+      ) {
+        setWeeklyCardio({ week, minutes: { [today]: saved.cardioMinutes } })
+      }
+    } catch {
+      /* Storage unavailable: entries still work in memory. */
+    }
+    // Elevn Rats invite link: open on the group.
+    if (new URLSearchParams(window.location.search).has('rats')) setTabState('rats')
     setMounted(true)
   }, [])
+  useEffect(() => {
+    if (!dailyLog) return
+    try {
+      window.sessionStorage.setItem(dailyStorageKey(), JSON.stringify(dailyLog))
+    } catch {
+      /* Keep the in-memory log if storage is unavailable. */
+    }
+  }, [dailyLog])
+  useEffect(() => {
+    if (!weeklyCardio) return
+    try {
+      window.sessionStorage.setItem(`${dailyStorageKey()}:cardio`, JSON.stringify(weeklyCardio))
+    } catch {
+      /* Keep the in-memory log if storage is unavailable. */
+    }
+  }, [weeklyCardio])
   // "Automático" follows the phone's light/dark setting, live.
   useEffect(() => {
     const query = window.matchMedia?.('(prefers-color-scheme: light)')
@@ -232,6 +324,17 @@ export default function StudentApp({
     return () => window.clearInterval(timer)
   }, [session])
 
+  useEffect(() => {
+    const syncDay = () => setDay(localDay())
+    syncDay()
+    const timer = window.setInterval(syncDay, 1000)
+    window.addEventListener('focus', syncDay)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('focus', syncDay)
+    }
+  }, [])
+
   // Preview shortcuts that start inside a workout need a session to exist.
   useEffect(() => {
     if (startAt?.route?.name === 'session' && !session) {
@@ -268,6 +371,15 @@ export default function StudentApp({
 
   const value = useMemo<AppContextValue>(() => {
     const workoutOf = (code: Workout['code']) => workouts.find((item) => item.code === code)!
+    const updateDaily = (update: (log: DailyLog) => DailyLog) => {
+      const today = localDay()
+      setDay(today)
+      setDailyLog((current) =>
+        update(current?.day === today ? current : { day: today, water: [], cardioMinutes: 0 }),
+      )
+    }
+    const todayLog = dailyLog?.day === day ? dailyLog : null
+    const weekLog = weeklyCardio?.week === weekOf(day) ? weeklyCardio.minutes : {}
     return {
       tab,
       setTab: (next) => {
@@ -435,12 +547,33 @@ export default function StudentApp({
         setEatenMeals((current) =>
           current.includes(mealId) ? current.filter((id) => id !== mealId) : [...current, mealId],
         ),
+      waterEntries: todayLog?.water ?? emptyWaterEntries,
+      addWater: (ml) => updateDaily((log) => ({ ...log, water: [...log.water, ml] })),
+      undoWater: () => updateDaily((log) => ({ ...log, water: log.water.slice(0, -1) })),
+      cardioMinutes: weekLog[day] ?? 0,
+      weeklyCardioMinutes: Object.values(weekLog).reduce((sum, min) => sum + min, 0),
+      saveCardio: (minutes) => {
+        const today = localDay()
+        const week = weekOf(today)
+        setDay(today)
+        setWeeklyCardio((current) => ({
+          week,
+          minutes: { ...(current?.week === week ? current.minutes : {}), [today]: minutes },
+        }))
+      },
       avatar,
       setAvatar,
       notifications,
       themePref,
       setThemePref,
       themeMode,
+      ratsCheckin,
+      openRatsCheckin: () => {
+        setRatsCheckin(true)
+        setStack([])
+        setTabState('rats')
+      },
+      clearRatsCheckin,
     }
   }, [
     tab,
@@ -448,12 +581,17 @@ export default function StudentApp({
     now,
     lastFinished,
     eatenMeals,
+    day,
+    dailyLog,
+    weeklyCardio,
     avatar,
     setAvatar,
     notifications,
     themePref,
     setThemePref,
     themeMode,
+    ratsCheckin,
+    clearRatsCheckin,
   ])
 
   const route = stack[stack.length - 1]
@@ -499,6 +637,8 @@ export default function StudentApp({
         <WorkoutTab />
       ) : tab === 'dieta' ? (
         <DietTab />
+      ) : tab === 'rats' ? (
+        <RatsScreen />
       ) : (
         <AccountTab />
       )
@@ -516,7 +656,7 @@ export default function StudentApp({
       <SheetHostContext.Provider value={sheetHost}>
         <div
           ref={setSheetHost}
-          style={appThemes[themeMode]}
+          style={tab === 'rats' && !route ? ratsTheme : appThemes[themeMode]}
           className="relative flex h-full w-full flex-col overflow-clip bg-[var(--app-bg)] font-sans text-white antialiased [-webkit-tap-highlight-color:transparent]"
         >
           {/* Gold glow at the top, like the Smart Fit app */}
@@ -571,7 +711,7 @@ export default function StudentApp({
           {!fullScreen && (
             <nav
               aria-label="Abas do app"
-              className="absolute inset-x-0 bottom-0 z-10 grid grid-cols-4 border-t border-[var(--app-line)] bg-[var(--app-bg)]/95 px-2 pt-2 pb-6 backdrop-blur"
+              className="absolute inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-[var(--app-line)] bg-[var(--app-bg)]/95 px-2 pt-2 pb-6 backdrop-blur"
             >
               {tabs.map((item) => {
                 const active = tab === item.id && !route
@@ -583,8 +723,8 @@ export default function StudentApp({
                     onClick={() => value.setTab(item.id)}
                     aria-current={current ? 'page' : undefined}
                     className={cx(
-                      'flex flex-col items-center gap-1 rounded-xl py-1 text-[11px] font-medium transition-colors',
-                      current ? 'text-white' : 'text-white/40',
+                      'flex min-h-11 min-w-0 flex-col items-center gap-1 rounded-xl py-1 text-center text-sm leading-4 font-medium transition-colors focus-visible:outline-2 focus-visible:outline-[var(--app-gold)]',
+                      current ? 'text-[var(--app-gold)]' : 'text-white/75',
                     )}
                   >
                     <span

@@ -13,6 +13,7 @@ import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 import { teamMember } from '@/lib/demo-team'
 import { SenderAvatar } from '../team/SenderAvatar'
+import { DailyActivity } from './DailyActivity'
 import { currentMeal, dayKcal } from './DietTab'
 import { useStudentApp } from './StudentApp'
 import {
@@ -358,6 +359,8 @@ export function HomeTab() {
           </div>
         </Card>
       </section>
+
+      <DailyActivity />
 
       {/* Training adherence */}
       <section className="mt-7">

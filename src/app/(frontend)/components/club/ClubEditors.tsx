@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { dayKey } from '@/lib/rats/model'
 import type {
   ChallengeActivity,
   ClubTrack,
@@ -361,7 +362,7 @@ function ActivitiesEditor({
 
 export type ChallengeDraft = Omit<GymRatsChallenge, 'id' | 'participantsCount' | 'periodLabel'>
 
-const toInputDate = (iso?: string) => (iso ? iso.slice(0, 10) : '')
+const toInputDate = (iso?: string) => (iso ? dayKey(new Date(iso)) : '')
 
 export function ChallengeEditorSheet({
   open,
@@ -377,9 +378,11 @@ export function ChallengeEditorSheet({
   onSave: (draft: ChallengeDraft) => void
 }) {
   const [draft, setDraft] = useState<ChallengeDraft | null>(null)
+  const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
     if (!open) return
+    setSaveError('')
     if (challenge) {
       const { id: _id, participantsCount: _count, periodLabel: _label, ...rest } = challenge
       setDraft({ ...rest, activities: rest.activities.map((item) => ({ ...item })) })
@@ -414,8 +417,17 @@ export function ChallengeEditorSheet({
       submitLabel={challenge ? 'Salvar desafio' : 'Criar desafio'}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!draft || !draft.title.trim() || draft.activities.length === 0) return
-        onSave({ ...draft, activities: draft.activities.filter((item) => item.name.trim()) })
+        if (!draft) return
+        const activities = draft.activities.filter((item) => item.name.trim())
+        if (!draft.title.trim() || !activities.length) {
+          setSaveError('Informe o nome do desafio e pelo menos uma atividade.')
+          return
+        }
+        if (!draft.startIso || !draft.endIso || draft.endIso < draft.startIso) {
+          setSaveError('A data de término deve ser igual ou posterior à data de início.')
+          return
+        }
+        onSave({ ...draft, title: draft.title.trim(), activities })
       }}
     >
       {draft && (
@@ -436,7 +448,11 @@ export function ChallengeEditorSheet({
                 required
                 value={toInputDate(draft.startIso)}
                 onChange={(event) =>
-                  set({ startIso: new Date(`${event.target.value}T00:00:00`).toISOString() })
+                  set({
+                    startIso: event.target.value
+                      ? new Date(`${event.target.value}T00:00:00`).toISOString()
+                      : undefined,
+                  })
                 }
                 className={field}
               />
@@ -447,7 +463,11 @@ export function ChallengeEditorSheet({
                 required
                 value={toInputDate(draft.endIso)}
                 onChange={(event) =>
-                  set({ endIso: new Date(`${event.target.value}T23:59:00`).toISOString() })
+                  set({
+                    endIso: event.target.value
+                      ? new Date(`${event.target.value}T23:59:59.999`).toISOString()
+                      : undefined,
+                  })
                 }
                 className={field}
               />
@@ -472,10 +492,8 @@ export function ChallengeEditorSheet({
               value={draft.activities}
               onChange={(activities) => set({ activities })}
             />
-            {draft.activities.length === 0 && (
-              <p className="mt-1 text-[11px] text-ink-3">
-                Para salvar, o desafio precisa de pelo menos uma atividade.
-              </p>
+            {!draft.activities.length && (
+              <p className="mt-1 text-sm text-ink-3">Adicione pelo menos uma atividade.</p>
             )}
           </div>
 
@@ -499,6 +517,11 @@ export function ChallengeEditorSheet({
               className={cx(field, 'h-auto resize-none py-2')}
             />
           </Label>
+          {saveError && (
+            <p role="alert" className="text-sm text-[var(--danger-fg)]">
+              {saveError}
+            </p>
+          )}
         </>
       )}
     </FormSheet>

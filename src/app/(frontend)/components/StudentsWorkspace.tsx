@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
+import { demoLiveClinWeighIn } from '@/lib/demo-liveclin'
 import { Badge, type BadgeTone } from './ui/Badge'
 import { Button } from './ui/Button'
 import { cx } from './ui/cx'
@@ -329,7 +330,7 @@ const externalPlatformCatalog: ExternalPlatformStudent[] = [
 
 const initialStudents: StudentRecord[] = [
   {
-    id: 'student-lucas',
+    id: demoLiveClinWeighIn.studentId,
     name: 'Lucas Andrade',
     avatar: '/people/gustavo-lima.jpg',
     whatsapp: '5511998123401',
@@ -353,7 +354,7 @@ const initialStudents: StudentRecord[] = [
     liveClinCheckin: {
       submittedAt: 'Hoje, 08:42 via LiveClin',
       protocolName: 'Cutting Fase 2 · Ciclo Novembro',
-      weightKg: 81.4,
+      weightKg: demoLiveClinWeighIn.weightKg,
       weightTrend: '-1,1 kg na quinzena',
       offPlanMeals: 1,
       offPlanNote: 'Jantar de sábado com a família.',

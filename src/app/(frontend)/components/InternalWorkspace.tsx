@@ -7,11 +7,12 @@ import {
   type SiteFormSubmission,
 } from '@/lib/demo-internal'
 import { agendaTypeColor, demoAgenda, type AgendaType } from '@/lib/demo-agenda'
+import RatsAdmin from './rats/RatsAdmin'
 import LeadsSpreadsheet from './interno/LeadsSpreadsheet'
 import InternProgress from './interno/InternProgress'
 import WeekCalendar, { type CalendarAppointment } from './interno/WeekCalendar'
 import Link from 'next/link'
-import { panelHref } from './panel/navigation'
+import { internoTabs, panelHref } from './panel/navigation'
 import { initialEmployees } from './SettingsWorkspace'
 import { Segmented } from './ui/Segmented'
 import { Button } from './ui/Button'
@@ -19,6 +20,8 @@ import { cx } from './ui/cx'
 import { Icon } from './ui/icons'
 import { Menu } from './ui/Menu'
 import { Tabs } from './ui/Tabs'
+
+type InternalSection = (typeof internoTabs)[number]['internal']
 
 /** Today's year/month/day in Brasília, independent of the viewer's machine time zone. */
 function getBusinessToday() {
@@ -444,10 +447,10 @@ export default function InternalWorkspace({
   siteForms?: SiteFormSubmission[]
   onUpdateFormTemperature?: (formId: string, temperature: LeadTemperature) => void
   onCreateFormSubmission?: (submission: SiteFormSubmission) => void
-  initialSection?: 'board' | 'updates' | 'posts' | 'forms'
+  initialSection?: InternalSection
   /** Controlled tab (from the URL). Falls back to local state when omitted. */
-  section?: 'board' | 'updates' | 'posts' | 'forms'
-  onSectionChange?: (section: 'board' | 'updates' | 'posts' | 'forms') => void
+  section?: InternalSection
+  onSectionChange?: (section: InternalSection) => void
   /** Opens a create flow once ("+ Novo" / ⌘K): lead, compromisso or cartao. */
   intent?: string | null
   onIntentHandled?: () => void
@@ -463,11 +466,13 @@ export default function InternalWorkspace({
   const [draggedCard, setDraggedCard] = useState<{ cardId: string; listId: string } | null>(null)
   const [dropListId, setDropListId] = useState<string | null>(null)
   const [labelManagerOpen, setLabelManagerOpen] = useState(false)
-  const [localSection, setLocalSection] = useState<'board' | 'updates' | 'posts' | 'forms'>(
-    initialSection,
-  )
+  const [localSection, setLocalSection] = useState<InternalSection>(initialSection)
   const activeSection = section ?? localSection
-  const setActiveSection = (next: 'board' | 'updates' | 'posts' | 'forms') => {
+  const [ratsOpened, setRatsOpened] = useState(activeSection === 'rats')
+  useEffect(() => {
+    if (activeSection === 'rats') setRatsOpened(true)
+  }, [activeSection])
+  const setActiveSection = (next: InternalSection) => {
     setLocalSection(next)
     onSectionChange?.(next)
   }
@@ -1141,17 +1146,21 @@ export default function InternalWorkspace({
         className="mb-6"
         value={activeSection}
         onChange={setActiveSection}
-        items={[
-          { id: 'board', label: 'Trello' },
-          { id: 'updates', label: 'Agenda' },
-          { id: 'posts', label: 'Postagens' },
-          {
-            id: 'forms',
-            label: 'Formulário',
-            count: effectiveForms.filter((f) => f.temperature === 'Quente').length,
-          },
-        ]}
+        items={internoTabs.map(({ internal, label }) => ({
+          id: internal,
+          label,
+          count:
+            internal === 'forms'
+              ? effectiveForms.filter((f) => f.temperature === 'Quente').length
+              : undefined,
+        }))}
       />
+
+      {(ratsOpened || activeSection === 'rats') && (
+        <div hidden={activeSection !== 'rats'}>
+          <RatsAdmin />
+        </div>
+      )}
 
       {activeSection === 'forms' && (
         <LeadsSpreadsheet

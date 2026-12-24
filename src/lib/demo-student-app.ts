@@ -4,6 +4,8 @@
  * the student app goes live.
  */
 
+import { demoLiveClinWeighIn } from './demo-liveclin'
+
 const img = (id: string, w = 480) =>
   `https://images.unsplash.com/photo-${id}?w=${w}&q=70&auto=format&fit=crop`
 
@@ -444,6 +446,7 @@ export type Meal = {
 export const dietPlan = {
   strategy: 'Déficit calórico estruturado',
   targets: { kcal: 1785, p: 150, c: 170, g: 55 },
+  waterTargetMl: 3000,
   note: 'Nos dias de perna, some 1 banana no pré-treino (+100 kcal).',
   /** General guidelines from the nutritionist (long text, shown collapsed). */
   guidelines: [
@@ -537,7 +540,7 @@ export const dietPlan = {
 }
 
 export const studentProfile = {
-  id: 'student-lucas',
+  id: demoLiveClinWeighIn.studentId,
   name: 'Lucas Andrade',
   firstName: 'Lucas',
   avatar: '/people/gustavo-lima.jpg',
@@ -548,10 +551,11 @@ export const studentProfile = {
   phase: 'Déficit',
   frequency: '5x por semana',
   weeklyTarget: 5,
+  weeklyCardioTargetMinutes: 120,
   coach: 'Breno Monteiro',
   coachFirstName: 'Breno',
   coachWhatsapp: '5584999990000',
-  weight: '81,4 kg',
+  weight: `${demoLiveClinWeighIn.weightKg.toLocaleString('pt-BR')} kg`,
   weightDelta: '-1,1 kg na quinzena',
   planWorkoutsDone: 8,
   planWorkoutsTotal: 36,
