@@ -1,5 +1,5 @@
 /**
- * Elevn Rats: the group model and the scoring rules, following GymRats' help center
+ * Elevn Club: the group model and the scoring rules, following GymRats' help center
  * (help.gymrats.app). Pure functions only, so the app and the panel always agree.
  *
  * - Challenge ("desafio"): start and end dates, one ranking for the whole period.
@@ -170,6 +170,9 @@ export const placeUrl = (place: CheckinPlace) =>
   place.lat === undefined || place.lng === undefined
     ? null
     : `https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lng}`
+
+/** Invite link: /aluno?club=CODIGO (`rats` is the old name, still accepted). */
+export const inviteParams = ['club', 'rats'] as const
 
 export type RatsCheckin = {
   id: string

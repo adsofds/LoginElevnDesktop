@@ -14,11 +14,11 @@ export default function InternoView() {
   // "Atualizações" became "Agenda": old links (?aba=atualizacoes) land on the agenda.
   const legacyUpdates = query.get('aba') === 'atualizacoes'
   const tab = tabFromUrl(internoTabs, legacyUpdates ? 'agenda' : query.get('aba'))
-  // Elevn Rats has its own page now: old links (?aba=elevn-rats) go there.
+  // Elevn Club has its own page now: old links (?aba=elevn-rats) go there.
   const legacyRats = query.get('aba') === 'elevn-rats'
   useTrail([tab.label])
   useEffect(() => {
-    if (legacyRats) router.replace('/elevn-rats')
+    if (legacyRats) router.replace('/elevn-club')
   }, [legacyRats, router])
   useEffect(() => {
     if (legacyUpdates) query.set({ aba: 'agenda', conversa: null }, { replace: true })

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { usePanel, useTrail } from '../panel/PanelState'
 import StudentApp, { type AppRoute, type AppTab } from '../student-app/StudentApp'
+import type { AppThemeMode } from '../student-app/ui'
 import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
@@ -16,7 +17,7 @@ const shortcuts: { group: string; items: Shortcut[] }[] = [
       { id: 'inicio', label: 'Início', hint: 'Semana, treino de hoje, adesão', tab: 'inicio' },
       { id: 'treino', label: 'Treino', hint: 'Plano A–D e histórico', tab: 'treino' },
       { id: 'dieta', label: 'Dieta', hint: 'Refeições, calorias e trocas', tab: 'dieta' },
-      { id: 'rats', label: 'Elevn Rats', hint: 'Desafios, check-ins e ranking', tab: 'rats' },
+      { id: 'rats', label: 'Elevn Club', hint: 'Desafios, check-ins e ranking', tab: 'rats' },
       { id: 'conta', label: 'Conta', hint: 'Plano, renovação e fotos', tab: 'conta' },
     ],
   },
@@ -76,7 +77,7 @@ const shortcuts: { group: string; items: Shortcut[] }[] = [
   },
 ]
 
-function StatusBar() {
+function StatusBar({ mode }: { mode: AppThemeMode }) {
   const [time, setTime] = useState('')
   useEffect(() => {
     const update = () =>
@@ -89,7 +90,10 @@ function StatusBar() {
   }, [])
   return (
     <div
-      className="pointer-events-none absolute inset-x-0 top-0 z-50 flex h-[47px] items-center justify-between px-8 text-[15px] font-semibold text-white"
+      className={cx(
+        'pointer-events-none absolute inset-x-0 top-0 z-50 flex h-[47px] items-center justify-between px-8 text-[15px] font-semibold',
+        mode === 'dark' ? 'text-white' : 'text-ink',
+      )}
       aria-hidden="true"
     >
       <span className="tabular-nums">{time}</span>
@@ -117,6 +121,7 @@ export default function AppAlunoView() {
   const [current, setCurrent] = useState<Shortcut>(shortcuts[0].items[0])
   const [version, setVersion] = useState(0)
   const [copied, setCopied] = useState(false)
+  const [mode, setMode] = useState<AppThemeMode>('light')
 
   const open = (shortcut: Shortcut) => {
     setCurrent(shortcut)
@@ -144,8 +149,8 @@ export default function AppAlunoView() {
             App do aluno
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-2">
-            Como o aluno vê o app no celular: Início, Treino, Dieta e Conta. Toque nas telas como se
-            fosse o aluno. Tudo usa os dados de demonstração do Lucas Andrade.
+            Como o aluno vê o app no celular: Início, Treino, Dieta, Elevn Club e Conta. Toque nas
+            telas como se fosse o aluno. Tudo usa os dados de demonstração do Lucas Andrade.
           </p>
         </div>
         <Button variant="secondary" onClick={() => open(current)}>
@@ -158,7 +163,7 @@ export default function AppAlunoView() {
         <div className="mx-auto lg:sticky lg:top-6">
           <div className="relative h-[844px] w-[390px] max-w-[calc(100vw-32px)] overflow-hidden rounded-[56px] bg-black p-3 shadow-[0_40px_80px_-20px_rgba(13,10,33,0.45),0_0_0_1px_rgba(255,255,255,0.08)_inset] max-sm:h-[760px]">
             <div className="relative h-full w-full overflow-hidden rounded-[44px]">
-              <StatusBar />
+              <StatusBar mode={mode} />
               <div
                 className="pointer-events-none absolute top-[11px] left-1/2 z-50 h-[30px] w-[110px] -translate-x-1/2 rounded-full bg-black"
                 aria-hidden="true"
@@ -168,9 +173,13 @@ export default function AppAlunoView() {
                 startAt={{ tab: current.tab, route: current.route }}
                 notifications={notifications}
                 topInset={47}
+                onThemeMode={setMode}
               />
               <div
-                className="pointer-events-none absolute bottom-2 left-1/2 z-50 h-[5px] w-[134px] -translate-x-1/2 rounded-full bg-white/80"
+                className={cx(
+                  'pointer-events-none absolute bottom-2 left-1/2 z-50 h-[5px] w-[134px] -translate-x-1/2 rounded-full',
+                  mode === 'dark' ? 'bg-white/80' : 'bg-ink/80',
+                )}
                 aria-hidden="true"
               />
             </div>
@@ -243,9 +252,9 @@ export default function AppAlunoView() {
               <div>
                 <dt className="font-medium text-ink">Início</dt>
                 <dd className="text-ink-2">
-                  Semana com os dias treinados (toque para abrir o calendário), treino de hoje, como
-                  está a adesão aos treinos com uma carinha feliz, neutra ou triste, e a próxima
-                  refeição.
+                  Semana com os dias treinados e os ícones de água e dieta completas (toque para
+                  abrir o calendário), treino de hoje, água, cardio por tipo, como está a adesão aos
+                  treinos com uma carinha feliz, neutra ou triste, e a próxima refeição.
                 </dd>
               </div>
               <div>
@@ -263,6 +272,13 @@ export default function AppAlunoView() {
                   Calorias do dia e de cada refeição, alimentos com as porções e substituições da
                   nutri. A aba Trocas inteligentes calcula trocas com as mesmas calorias (base TACO
                   e TBCA) e consulta produtos pelo código de barras.
+                </dd>
+              </div>
+              <div>
+                <dt className="font-medium text-ink">Elevn Club</dt>
+                <dd className="text-ink-2">
+                  Desafios e clubes com check-in, ranking e chat do grupo. A equipe cria e cuida dos
+                  grupos em Elevn Club, no menu do painel.
                 </dd>
               </div>
               <div>

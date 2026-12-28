@@ -161,10 +161,10 @@ export const permissionDefinitions: {
   },
   {
     key: 'manageElevnClub',
-    title: 'Publicar Vídeos, Playlists, Anúncios e Desafios no Elevn Club',
+    title: 'Gerenciar o Elevn Club e Publicar Vídeos',
     area: 'Elevn Club',
     description:
-      'Pode subir aulas 4:3, criar playlists, editar banners publicitários e configurar desafios da comunidade.',
+      'Pode criar desafios e clubes, aprovar pedidos, remover check-ins e publicar aulas, playlists e anúncios.',
   },
   {
     key: 'manageSettings',

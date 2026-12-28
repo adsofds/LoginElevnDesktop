@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   creditScores,
   dayKey,
@@ -31,6 +31,7 @@ import { Button } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 import { Menu } from '../ui/Menu'
+import { Segmented } from '../ui/Segmented'
 import {
   CheckinFields,
   cleanDraft,
@@ -62,6 +63,9 @@ import {
   ScoreStrip,
   Segments,
 } from './parts'
+import { PersonTagEditor } from './PersonTagEditor'
+import { PersonTags } from './PersonTags'
+import { TagsAdmin } from './TagsAdmin'
 
 /** Also the ?aba= values in the URL. */
 type AdminTab = 'feed' | 'ranking' | 'chat' | 'alunos' | 'configuracoes'
@@ -70,8 +74,9 @@ type Page = { type: 'checkin' | 'aluno'; id: string }
 const compete = (group: RatsGroup) => group.members.filter((item) => item.role !== 'admin').length
 
 /**
- * Elevn Rats page of the panel: groups on the left, the chosen group on the right. The
- * group, the tab and the creation flow live in the URL (?grupo=, ?aba=, ?novo=grupo).
+ * Elevn Club page of the panel: groups on the left, the chosen group on the right. The
+ * group, the tab and the creation flow live in the URL (?grupo=, ?aba=, ?novo=grupo). Tags are
+ * a second section (?secao=tags, ?novo=tag).
  */
 export default function RatsAdmin() {
   const data = useRats()
@@ -80,7 +85,10 @@ export default function RatsAdmin() {
   const creating = query.get('novo') === 'grupo'
   const tab = (query.get('aba') ?? 'feed') as AdminTab
   const selected = data?.groups.find((item) => item.id === query.get('grupo')) ?? data?.groups[0]
-  useTrail(creating ? ['Novo grupo'] : selected ? [selected.name] : [])
+  const showTags = query.get('secao') === 'tags'
+  const setQuery = query.set
+  const closeTagForm = useCallback(() => setQuery({ novo: null }), [setQuery])
+  useTrail(showTags ? ['Tags'] : creating ? ['Novo grupo'] : selected ? [selected.name] : [])
 
   if (!data)
     return <div className="h-96 rounded-2xl bg-subtle" aria-busy="true" aria-label="Carregando" />
@@ -119,15 +127,44 @@ export default function RatsAdmin() {
     <section>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[32px] leading-[38px] font-semibold tracking-[-0.02em] text-ink">
-          Elevn Rats
+          Elevn Club
         </h1>
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          <Icon name="plus" className="size-4" /> Novo grupo
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented
+            label="Seções do Elevn Club"
+            value={showTags ? 'tags' : 'grupos'}
+            onChange={(next) =>
+              query.set({
+                secao: next === 'tags' ? 'tags' : null,
+                grupo: null,
+                aba: null,
+                novo: null,
+              })
+            }
+            items={[
+              { id: 'grupos', label: 'Grupos' },
+              { id: 'tags', label: 'Tags', count: data.tags.length },
+            ]}
+          />
+          <Button
+            variant="primary"
+            onClick={() => (showTags ? query.set({ novo: 'tag' }) : setCreating(true))}
+          >
+            <Icon name="plus" className="size-4" /> {showTags ? 'Nova tag' : 'Novo grupo'}
+          </Button>
+        </div>
       </header>
+      {showTags && (
+        <TagsAdmin
+          creating={query.get('novo') === 'tag'}
+          onCreate={() => query.set({ novo: 'tag' })}
+          onCloseCreate={closeTagForm}
+        />
+      )}
       <div
+        hidden={showTags}
         style={appThemes.light}
-        className="grid rounded-2xl bg-[var(--app-bg)] text-white ring-1 ring-[var(--app-card-ring)] lg:grid-cols-[280px_minmax(0,1fr)]"
+        className="grid rounded-2xl [&[hidden]]:hidden bg-[var(--app-bg)] text-white ring-1 ring-[var(--app-card-ring)] lg:grid-cols-[280px_minmax(0,1fr)]"
       >
         <aside className="border-b border-[var(--app-line)] p-4 lg:border-r lg:border-b-0">
           <nav aria-label="Grupos" className="space-y-4">
@@ -415,6 +452,7 @@ function GroupPanel({
             checkins={checkins}
             credited={credited}
             onOpen={(id) => openPage({ type: 'checkin', id })}
+            tags={<PersonTagEditor person={member} />}
           />
         )}
       </div>
@@ -677,7 +715,10 @@ function Members({
               {group.requests.map((person) => (
                 <li key={person.id} className="flex flex-wrap items-center gap-3 py-3 text-sm">
                   <RatsAvatar person={person} />
-                  <span className="min-w-32 flex-1 font-semibold">{person.name}</span>
+                  <span className="min-w-32 flex-1 font-semibold">
+                    {person.name}
+                    <PersonTags personId={person.id} className="mt-0.5" />
+                  </span>
                   <span className="flex gap-2">
                     <RatsButton
                       aria-label={`Aprovar ${person.name}`}
@@ -723,6 +764,7 @@ function Members({
                       <RatsAvatar person={member} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-semibold">{member.name}</span>
+                        <PersonTags personId={member.id} className="my-0.5" />
                         <span className="block text-white/70">
                           {member.role === 'moderador' ? 'Moderador · ' : ''}
                           desde {formatDay(member.joinedOn)}

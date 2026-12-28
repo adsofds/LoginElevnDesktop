@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from 'react'
 import {
+  dietPlan,
   nextWorkoutCode,
   studentProfile,
   workouts,
@@ -23,6 +24,8 @@ import {
   workoutOf,
   type DoneWorkout,
 } from './history'
+import { DayMark, dayMarkLabel, HabitGlyph } from './DayMark'
+import { formatMl } from './habits'
 import { trainedDaysThisMonth, weekStreak } from './HomeTab'
 import { useStudentApp, type SetLog } from './StudentApp'
 import {
@@ -1098,7 +1101,7 @@ export function SummaryScreen() {
       <CoachWhatsAppButton className="mt-4" />
 
       <div className="mt-5 space-y-2">
-        <GoldButton onClick={openRatsCheckin}>Fazer check-in no Elevn Rats</GoldButton>
+        <GoldButton onClick={openRatsCheckin}>Fazer check-in no Elevn Club</GoldButton>
         <GhostButton className="w-full" onClick={() => push({ name: 'done', key: 'hoje' })}>
           Ver séries do treino
         </GhostButton>
@@ -1132,7 +1135,7 @@ function trainedDaysOf(year: number, month: number, today: Date) {
  * in gold with the Elevn mark, today ringed, and the day's workout below.
  */
 export function CalendarScreen() {
-  const { pop, setTab, push, lastFinished } = useStudentApp()
+  const { pop, setTab, push, lastFinished, habitsOn } = useStudentApp()
   const doneList = useDoneWorkouts()
   const today = new Date()
   const [offset, setOffset] = useState(0)
@@ -1170,6 +1173,7 @@ export function CalendarScreen() {
   const doneSelected = isDone(selectedDay)
   const code = history?.code ?? (['A', 'B', 'C', 'D'] as const)[selectedDay % 4]
   const isTodaySelected = isCurrent && selectedDay === today.getDate()
+  const habits = habitsOn(selectedDate)
 
   const changeMonth = (step: number) => {
     const next = Math.min(0, Math.max(-5, offset + step))
@@ -1223,7 +1227,7 @@ export function CalendarScreen() {
           </button>
         </div>
         <div
-          className="mt-2 grid grid-cols-7 gap-y-1.5 text-center"
+          className="mt-2 grid grid-cols-7 gap-y-4 pb-3 text-center"
           role="grid"
           aria-label="Dias do mês"
         >
@@ -1245,6 +1249,8 @@ export function CalendarScreen() {
             const done = isDone(day)
             const isToday = isCurrent && day === today.getDate()
             const isSelected = day === selectedDay
+            const dayHabits = habitsOn(new Date(year, month, day))
+            const marks = dayMarkLabel(done, dayHabits)
             return (
               <button
                 key={day}
@@ -1252,34 +1258,37 @@ export function CalendarScreen() {
                 role="gridcell"
                 disabled={future}
                 aria-selected={isSelected}
-                aria-label={`${day}${done ? ', treinou' : ''}${isToday ? ', hoje' : ''}`}
+                aria-label={`${day}${isToday ? ', hoje' : ''}${marks ? `, ${marks}` : ''}`}
                 onClick={() => setSelected(day)}
                 className="mx-auto grid size-11 place-items-center rounded-full"
               >
-                <span
-                  className={cx(
-                    'relative grid size-10 place-items-center rounded-full text-[14px] font-semibold tabular-nums transition-colors',
-                    done
-                      ? 'bg-[var(--app-gold)] text-[var(--app-on-gold)]'
-                      : future
-                        ? 'text-white/20'
-                        : 'text-white/80',
-                    isToday && !done && 'ring-2 ring-[var(--app-gold)] ring-inset',
-                    isSelected && 'outline-2 outline-offset-2 outline-white/70 outline-solid',
-                  )}
-                >
-                  {done ? <ElevnMark className="w-[62%]" /> : day}
-                </span>
+                <DayMark
+                  day={day}
+                  trained={done}
+                  habits={dayHabits}
+                  isToday={isToday}
+                  future={future}
+                  selected={isSelected}
+                  className="size-9 text-[14px]"
+                />
               </button>
             )
           })}
         </div>
-        <p className="mt-3 flex items-center justify-center gap-4 text-[11px] text-white/50">
+        <p className="mt-4 flex items-center justify-center gap-4 text-xs text-white/70">
           <span className="flex items-center gap-1.5">
             <span className="grid size-4 place-items-center rounded-full bg-[var(--app-gold)] text-[var(--app-on-gold)]">
               <ElevnMark className="w-[62%]" />
             </span>
             Treinou
+          </span>
+          <span className="flex items-center gap-1.5">
+            <HabitGlyph kind="water" className="size-2.5 text-[var(--app-gold)]" />
+            Água
+          </span>
+          <span className="flex items-center gap-1.5">
+            <HabitGlyph kind="diet" className="size-2.5 text-[var(--app-gold)]" />
+            Dieta
           </span>
           <span className="flex items-center gap-1.5">
             <span className="size-4 rounded-full ring-2 ring-[var(--app-gold)] ring-inset" />
@@ -1326,6 +1335,44 @@ export function CalendarScreen() {
             Nenhum treino registrado nesta data
           </p>
         )}
+        <dl className="mt-3 grid grid-cols-2 gap-3">
+          {(
+            [
+              [
+                'water',
+                'Água',
+                habits.water,
+                habits.waterMl === undefined
+                  ? 'Abaixo da meta'
+                  : `${formatMl(habits.waterMl)} de ${formatMl(dietPlan.waterTargetMl)}`,
+              ],
+              [
+                'diet',
+                'Dieta',
+                habits.diet,
+                habits.meals === undefined
+                  ? 'Incompleta'
+                  : `${habits.meals} de ${dietPlan.meals.length} refeições`,
+              ],
+            ] as const
+          ).map(([kind, label, complete, partial]) => (
+            <Card key={kind} className="flex items-center gap-3 px-4 py-3">
+              <HabitGlyph
+                kind={kind}
+                className={cx(
+                  'size-4 shrink-0',
+                  complete ? 'text-[var(--app-gold)]' : 'text-white/25',
+                )}
+              />
+              <div className="min-w-0">
+                <dt className="text-sm font-semibold">{label}</dt>
+                <dd className="text-xs text-white/70">
+                  {complete ? (kind === 'water' ? 'Meta batida' : 'Completa') : partial}
+                </dd>
+              </div>
+            </Card>
+          ))}
+        </dl>
       </div>
     </div>
   )

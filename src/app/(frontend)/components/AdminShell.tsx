@@ -432,7 +432,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
     interno: siteForms.filter((form) => form.temperature === 'Quente').length,
     alunos: pendingCheckins,
     // Students waiting for approval in restricted groups.
-    'elevn-rats': rats?.groups.reduce((sum, group) => sum + group.requests.length, 0) ?? 0,
+    'elevn-club': rats?.groups.reduce((sum, group) => sum + group.requests.length, 0) ?? 0,
   }
 
   const themeStyle = {

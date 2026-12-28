@@ -11,8 +11,8 @@ export type SectionId =
   | 'alunos'
   | 'nutricao'
   | 'treino'
-  | 'elevn-rats'
-  | 'club'
+  | 'elevn-club'
+  | 'videos'
   | 'app-aluno'
   | 'configuracoes'
 
@@ -46,16 +46,16 @@ export const sections: Section[] = [
     comingSoon: true,
   },
   {
-    id: 'elevn-rats',
-    label: 'Elevn Rats',
-    href: '/elevn-rats',
+    id: 'elevn-club',
+    label: 'Elevn Club',
+    href: '/elevn-club',
     icon: 'trophy',
     group: 'Operação',
   },
   {
-    id: 'club',
-    label: 'Elevn Club',
-    href: '/club',
+    id: 'videos',
+    label: 'Vídeos',
+    href: '/videos',
     icon: 'creation',
     group: 'Conteúdo',
     comingSoon: true,

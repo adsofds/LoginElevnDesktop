@@ -7,7 +7,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#09080f',
+  // --elevn-canvas-bg; StudentAppFullScreen changes it when the student picks the dark theme.
+  themeColor: '#f7f5f0',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

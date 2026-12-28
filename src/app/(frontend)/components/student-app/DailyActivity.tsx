@@ -1,8 +1,10 @@
 'use client'
 
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { cardioLabel, cardioTypes, maxCardioMinutes, type CardioType } from '@/lib/cardio'
 import { dietPlan, studentProfile } from '@/lib/demo-student-app'
 import { Icon } from '../ui/icons'
+import { formatMl } from './habits'
 import { useStudentApp } from './StudentApp'
 import { GoldButton, PhoneSheet, SectionTitle } from './ui'
 
@@ -13,10 +15,6 @@ const portions = [200, 250, 500]
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--app-gold)]'
 const field = `min-h-11 w-full rounded-xl border border-[var(--app-card-ring)] bg-[var(--app-card-2)] px-3 text-base ${focusRing}`
-
-function volume(ml: number) {
-  return ml < 1000 ? `${number.format(ml)} ml` : `${number.format(ml / 1000)} L`
-}
 
 const cupOutline = 'M5 5h30l-4.2 38a4 4 0 0 1-4 3.6H13.2a4 4 0 0 1-4-3.6L5 5Z'
 
@@ -106,7 +104,7 @@ function Progress({ percent }: { percent: number }) {
 }
 
 export function DailyActivity() {
-  const { waterEntries, cardioMinutes, weeklyCardioMinutes } = useStudentApp()
+  const { waterEntries, weeklyCardioMinutes } = useStudentApp()
   const [sheet, setSheet] = useState<'water' | 'cardio' | null>(null)
   const total = waterEntries.reduce((sum, ml) => sum + ml, 0)
   const fraction = total / waterGoal
@@ -137,9 +135,9 @@ export function DailyActivity() {
           <span className="flex w-full items-center justify-between gap-1">
             <span className="min-w-0">
               <span className="block text-lg leading-6 font-semibold tabular-nums">
-                {volume(total)}
+                {formatMl(total)}
               </span>
-              <span className="block text-sm">Meta: {volume(waterGoal)}</span>
+              <span className="block text-sm">Meta: {formatMl(waterGoal)}</span>
             </span>
             <WaterGlass fraction={fraction} className="w-7 shrink-0 text-[var(--app-gold)]" />
           </span>
@@ -148,7 +146,7 @@ export function DailyActivity() {
         </HabitCard>
         <HabitCard
           title="Cardio"
-          action={cardioMinutes ? 'Editar minutagem' : 'Registrar minutagem'}
+          action="Registrar cardio"
           onOpen={() => setSheet('cardio')}
           icon={
             <svg
@@ -182,7 +180,7 @@ export function DailyActivity() {
         {sheet === 'water' ? (
           <WaterForm total={total} fraction={fraction} />
         ) : sheet === 'cardio' ? (
-          <CardioForm onClose={close} />
+          <CardioForm />
         ) : null}
       </PhoneSheet>
     </section>
@@ -200,7 +198,7 @@ function WaterForm({ total, fraction }: { total: number; fraction: number }) {
     addWater(amount)
     setMl('')
     setError(false)
-    setFeedback(`${volume(amount)} adicionados.`)
+    setFeedback(`${formatMl(amount)} adicionados.`)
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -219,12 +217,12 @@ function WaterForm({ total, fraction }: { total: number; fraction: number }) {
         <WaterGlass fraction={fraction} className="w-14 shrink-0 text-[var(--app-gold)]" />
         <div aria-live="polite">
           <p className="text-xl font-semibold tabular-nums">
-            {volume(total)} de {volume(waterGoal)}
+            {formatMl(total)} de {formatMl(waterGoal)}
           </p>
           <p className="text-sm">
             {total >= waterGoal
               ? 'Meta diária atingida'
-              : `Faltam ${volume(waterGoal - total)} para a meta`}
+              : `Faltam ${formatMl(waterGoal - total)} para a meta`}
           </p>
         </div>
       </div>
@@ -277,7 +275,7 @@ function WaterForm({ total, fraction }: { total: number; fraction: number }) {
             setFeedback('Último registro removido.')
           }}
         >
-          Desfazer último registro ({volume(waterEntries[waterEntries.length - 1])})
+          Desfazer último registro ({formatMl(waterEntries[waterEntries.length - 1])})
         </button>
       )}
       <p className="sr-only" role="status">
@@ -287,25 +285,35 @@ function WaterForm({ total, fraction }: { total: number; fraction: number }) {
   )
 }
 
-function CardioForm({ onClose }: { onClose: () => void }) {
-  const { cardioMinutes, weeklyCardioMinutes, saveCardio } = useStudentApp()
-  const [minutes, setMinutes] = useState(cardioMinutes ? String(cardioMinutes) : '')
-  const [error, setError] = useState(false)
+function CardioForm() {
+  const { cardioEntries, lastCardioType, weeklyCardioMinutes, addCardio, removeCardio } =
+    useStudentApp()
+  const [type, setType] = useState<CardioType | null>(lastCardioType)
+  const [name, setName] = useState('')
+  const [minutes, setMinutes] = useState('')
+  const [error, setError] = useState<{ field: 'type' | 'minutes'; text: string } | null>(null)
+  const [feedback, setFeedback] = useState('')
   const id = useId()
+  const todayTotal = cardioEntries.reduce((sum, entry) => sum + entry.minutes, 0)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amount = Number(minutes)
-    if (!/^\d+$/.test(minutes) || amount < 0 || amount > 1440) {
-      setError(true)
-      return
-    }
-    saveCardio(amount)
-    onClose()
+    if (!type) return setError({ field: 'type', text: 'Escolha o tipo de cardio.' })
+    if (!/^\d+$/.test(minutes) || amount < 1)
+      return setError({ field: 'minutes', text: 'Informe os minutos.' })
+    if (todayTotal + amount > maxCardioMinutes)
+      return setError({ field: 'minutes', text: 'O total passa das 24 horas do dia.' })
+    const entry = { type, minutes: amount, name: (type === 'outro' && name.trim()) || undefined }
+    addCardio(entry)
+    setMinutes('')
+    setName('')
+    setError(null)
+    setFeedback(`${cardioLabel(entry)}: ${amount} min adicionados.`)
   }
 
   return (
-    <form onSubmit={submit} noValidate className="space-y-3">
+    <form onSubmit={submit} noValidate className="space-y-4">
       <p className="text-sm">
         Nesta semana:{' '}
         <strong>
@@ -313,32 +321,97 @@ function CardioForm({ onClose }: { onClose: () => void }) {
         </strong>{' '}
         · Segunda a domingo
       </p>
-      <label htmlFor={id} className="block text-sm font-medium">
-        Total de cardio hoje (min)
-      </label>
-      <input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        maxLength={4}
-        placeholder="Ex.: 30"
-        value={minutes}
-        onChange={(event) => {
-          setMinutes(event.target.value)
-          setError(false)
-        }}
-        aria-invalid={error}
-        aria-describedby={error ? `${id}-error` : undefined}
-        className={field}
-      />
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-[var(--app-red)]">
-          Informe de 0 a 1.440 minutos.
-        </p>
+      {cardioEntries.length > 0 && (
+        <ul
+          aria-label="Cardio de hoje"
+          className="divide-y divide-[var(--app-line)] rounded-2xl bg-[var(--app-card-2)] pl-4"
+        >
+          {cardioEntries.map((entry) => (
+            <li key={entry.id} className="flex items-center gap-2 text-sm">
+              <span className="min-w-0 flex-1 truncate font-semibold">{cardioLabel(entry)}</span>
+              <span className="tabular-nums">{entry.minutes} min</span>
+              <button
+                type="button"
+                aria-label={`Remover ${cardioLabel(entry)}, ${entry.minutes} min`}
+                onClick={() => {
+                  removeCardio(entry.id)
+                  setFeedback(`${cardioLabel(entry)} removido.`)
+                }}
+                className={`grid size-11 shrink-0 place-items-center rounded-xl ${focusRing}`}
+              >
+                <Icon name="close" className="size-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
+      <fieldset aria-describedby={error?.field === 'type' ? `${id}-error` : undefined}>
+        <legend className="text-sm font-medium">Tipo de cardio</legend>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {cardioTypes.map((item) => (
+            <label
+              key={item.id}
+              className="flex min-h-11 cursor-pointer items-center rounded-xl bg-[var(--app-card-2)] px-3.5 text-sm font-semibold ring-1 ring-[var(--app-card-ring)] ring-inset has-checked:bg-white has-checked:text-[var(--app-on-fg)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-[var(--app-gold)]"
+            >
+              <input
+                type="radio"
+                name={`${id}-type`}
+                className="sr-only"
+                checked={type === item.id}
+                onChange={() => {
+                  setType(item.id)
+                  setError(null)
+                }}
+              />
+              {item.label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      {type === 'outro' && (
+        <label className="block text-sm font-medium">
+          Qual? (opcional)
+          <input
+            type="text"
+            maxLength={30}
+            placeholder="Ex.: Dança"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            className={`mt-2 ${field}`}
+          />
+        </label>
+      )}
+      <div className="space-y-2">
+        <label htmlFor={id} className="block text-sm font-medium">
+          Tempo (min)
+        </label>
+        <input
+          id={id}
+          type="text"
+          inputMode="numeric"
+          maxLength={4}
+          placeholder="Ex.: 30"
+          value={minutes}
+          onChange={(event) => {
+            setMinutes(event.target.value)
+            setError(null)
+          }}
+          aria-invalid={error?.field === 'minutes'}
+          aria-describedby={error?.field === 'minutes' ? `${id}-error` : undefined}
+          className={field}
+        />
+        {error && (
+          <p id={`${id}-error`} role="alert" className="text-sm text-[var(--app-red)]">
+            {error.text}
+          </p>
+        )}
+      </div>
       <GoldButton type="submit" className={focusRing}>
-        Salvar tempo
+        Adicionar cardio
       </GoldButton>
+      <p className="sr-only" role="status">
+        {feedback}
+      </p>
     </form>
   )
 }

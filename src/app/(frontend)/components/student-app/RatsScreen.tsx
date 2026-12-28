@@ -3,7 +3,13 @@
 import { useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { studentProfile } from '@/lib/demo-student-app'
-import { checkinWindow, creditScores, groupStatus, type RatsGroup } from '@/lib/rats/model'
+import {
+  checkinWindow,
+  creditScores,
+  groupStatus,
+  type RatsGroup,
+  inviteParams,
+} from '@/lib/rats/model'
 import {
   cancelRequest,
   deleteCheckin,
@@ -31,6 +37,7 @@ import {
   RemoveCheckin,
   ScoreStrip,
 } from '../rats/parts'
+import { PersonTags } from '../rats/PersonTags'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 import { RatsCheckinForm } from './RatsCheckinForm'
@@ -51,7 +58,7 @@ const statusText = (group: RatsGroup) => {
   return group.kind === 'clube' ? 'Clube' : `Até ${formatDay(group.end!)}`
 }
 
-/** Elevn Rats in the app: opens on the student's group feed, like GymRats. */
+/** Elevn Club in the app: opens on the student's group feed, like GymRats. */
 export function RatsScreen() {
   const data = useRats()
   const { avatar, ratsCheckin, clearRatsCheckin, session } = useStudentApp()
@@ -77,11 +84,11 @@ export function RatsScreen() {
     } catch {
       /* no storage: opens on the first group */
     }
-    // Invite link: /aluno?rats=CODIGO
+    // Invite link: /aluno?club=CODIGO
     const url = new URL(window.location.href)
-    const code = url.searchParams.get('rats')
+    const code = inviteParams.map((name) => url.searchParams.get(name)).find(Boolean)
     if (!code) return
-    url.searchParams.delete('rats')
+    inviteParams.forEach((name) => url.searchParams.delete(name))
     window.history.replaceState(window.history.state, '', url)
     const invited = findGroupByCode(code)
     if (!invited) setNotice('Este convite não é mais válido. Peça um novo para a equipe.')
@@ -166,7 +173,7 @@ export function RatsScreen() {
   if (!group) {
     content = (
       <>
-        <h1 className="text-3xl font-bold tracking-tight">Elevn Rats</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Elevn Club</h1>
         <p className="mt-2 mb-6 text-sm leading-6">
           Entre em um desafio ou clube, poste seus treinos e dispute o ranking com a turma.
         </p>
@@ -234,7 +241,7 @@ export function RatsScreen() {
     const current = views.some((item) => item.id === view) ? view : 'feed'
     content = (
       <>
-        <h1 className="sr-only">Elevn Rats: {group.name}</h1>
+        <h1 className="sr-only">Elevn Club: {group.name}</h1>
         <button
           type="button"
           onClick={() => setSheet('grupos')}
@@ -696,7 +703,10 @@ function Details({
                 )}
               >
                 <RatsAvatar person={item} />
-                <span className="flex-1 font-medium">{item.name}</span>
+                <span className="min-w-0 flex-1 py-1.5 font-medium">
+                  <span className="block truncate">{item.name}</span>
+                  <PersonTags personId={item.id} />
+                </span>
                 {item.role !== 'aluno' && (
                   <span className="text-white/70">
                     {item.role === 'admin' ? 'Admin' : 'Moderador'}

@@ -8,8 +8,9 @@ import {
   type RatsMessage,
   type RatsPerson,
 } from './model'
+import type { ClubTag, TaggedPerson } from './tags'
 
-/** Demo data for Elevn Rats, relative to today. */
+/** Demo data for Elevn Club, relative to today. */
 
 const img = (id: string) =>
   `https://images.unsplash.com/photo-${id}?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=70&w=900`
@@ -59,6 +60,29 @@ const templates: Omit<Seed, 'who' | 'ago' | 'time'>[] = [
   { title: 'Bike antes do trabalho', photo: run, minutes: 30, km: 11 },
   { title: 'Peito e tríceps', photo: gym, minutes: 52 },
 ]
+
+export function seedTags(): { tags: ClubTag[]; tagged: Record<string, TaggedPerson> } {
+  const holder = (id: string, tags: string[]): [string, TaggedPerson] => {
+    const { name, avatar } = person(id)
+    return [`student-${id}`, { name, avatar, tags }]
+  }
+  return {
+    tags: [
+      {
+        id: 'tag-primeiro-desafio',
+        name: 'Ganhador do Primeiro Desafio',
+        color: 'dourado',
+        icon: 'trophy',
+      },
+      { id: 'tag-aulao', name: 'Aulão de Verão', color: 'azul', icon: 'calendar' },
+      { id: 'tag-destaque', name: 'Destaque do Mês', color: 'roxo', icon: 'star' },
+    ],
+    tagged: Object.fromEntries([
+      holder('camila', ['tag-primeiro-desafio', 'tag-aulao']),
+      holder('juliana', ['tag-aulao']),
+    ]),
+  }
+}
 
 /** Which of the last days each student trained (0 = today). */
 const attendance: Record<string, number[]> = {
@@ -131,7 +155,7 @@ export function seedRats() {
     {
       id: 'clube-elevn',
       kind: 'clube',
-      name: 'Clube Elevn',
+      name: 'Clube da Semana',
       description:
         'O grupo de todos os alunos. Sem data para acabar: o ranking recomeça toda segunda.',
       cover: run,
@@ -322,11 +346,11 @@ export function seedRats() {
       'm4',
       'clube-elevn',
       teamAccount,
-      'Bem-vindos ao Clube Elevn! O ranking recomeça toda segunda.',
+      'Bem-vindos ao Clube da Semana! O ranking recomeça toda segunda.',
       at(12, '10:00'),
     ),
     message('m5', 'clube-elevn', person('camila'), 'Alguém corre no sábado cedo?', at(1, '18:42')),
   ]
 
-  return { groups, checkins, messages }
+  return { groups, checkins, messages, ...seedTags() }
 }
