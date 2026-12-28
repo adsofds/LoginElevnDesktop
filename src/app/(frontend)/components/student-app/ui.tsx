@@ -6,7 +6,7 @@ import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 
 /*
- * Visual language of the student app: dark, high contrast and thumb-friendly
+ * Visual language of the student app: high contrast and thumb-friendly
  * (Smart Fit), with Hevy-style logging. Elevn gold replaces the yellow.
  * Everything is sized for a 390 px wide phone.
  */
@@ -16,7 +16,7 @@ export type AppThemeMode = 'dark' | 'light'
 export type AppThemePref = AppThemeMode | 'system'
 
 /**
- * Dark (default) and light themes. The screens are written for the dark theme with
+ * Light (default, same as the admin) and dark themes. The screens are written for the dark theme with
  * `text-white`, `bg-white/10`…; the light theme swaps Tailwind's `--color-white` for
  * the dark ink, so those classes flip on their own. Things that must stay white in
  * both themes (text over photos, switch knobs) use `#fff` directly.
@@ -80,7 +80,7 @@ export const appThemes: Record<AppThemeMode, React.CSSProperties> = {
   } as React.CSSProperties,
 }
 
-/** Dark theme, for screens that always stay dark (share studio, loading). */
+/** Dark theme, for screens that always stay dark (share studio). */
 export const appTheme = appThemes.dark
 
 export function ScreenHeader({

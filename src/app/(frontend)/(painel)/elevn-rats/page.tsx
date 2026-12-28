@@ -1,14 +1,11 @@
-import type { Metadata } from 'next'
 import { Suspense } from 'react'
-import RatsAdmin from '../../components/rats/RatsAdmin'
+import { MovedTo } from '../../components/panel/MovedTo'
 
-export const metadata: Metadata = { title: 'Elevn Rats · Elevn' }
-
-// The screen reads ?grupo=/?aba= with useSearchParams; Suspense keeps the route static.
-export default function ElevnRatsPage() {
+/** Old address of Elevn Club. */
+export default function OldElevnClubPage() {
   return (
     <Suspense fallback={null}>
-      <RatsAdmin />
+      <MovedTo href="/elevn-club" />
     </Suspense>
   )
 }

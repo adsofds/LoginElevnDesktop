@@ -9,7 +9,7 @@ import {
   type RatsPerson,
 } from './model'
 
-/** Demo data for Elevn Rats, relative to today. */
+/** Demo data for Elevn Club, relative to today. */
 
 const img = (id: string) =>
   `https://images.unsplash.com/photo-${id}?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=70&w=900`
@@ -131,7 +131,7 @@ export function seedRats() {
     {
       id: 'clube-elevn',
       kind: 'clube',
-      name: 'Clube Elevn',
+      name: 'Clube da Semana',
       description:
         'O grupo de todos os alunos. Sem data para acabar: o ranking recomeça toda segunda.',
       cover: run,
@@ -322,7 +322,7 @@ export function seedRats() {
       'm4',
       'clube-elevn',
       teamAccount,
-      'Bem-vindos ao Clube Elevn! O ranking recomeça toda segunda.',
+      'Bem-vindos ao Clube da Semana! O ranking recomeça toda segunda.',
       at(12, '10:00'),
     ),
     message('m5', 'clube-elevn', person('camila'), 'Alguém corre no sábado cedo?', at(1, '18:42')),

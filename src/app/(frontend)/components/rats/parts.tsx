@@ -33,6 +33,7 @@ import {
   type RatsPerson,
   placeName,
   placeUrl,
+  inviteParams,
 } from '@/lib/rats/model'
 import {
   addComment,
@@ -50,7 +51,7 @@ import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 
 /*
- * Pieces of Elevn Rats used by the student app and by the panel. Colors come from the
+ * Pieces of Elevn Club used by the student app and by the panel. Colors come from the
  * app theme variables (--app-*): the student's dark or light theme in the app, and the
  * light one, which matches the admin, in the panel.
  */
@@ -1383,7 +1384,7 @@ export function InviteBox({ group }: { group: RatsGroup }) {
   const [copied, setCopied] = useState<'codigo' | 'link' | 'erro' | null>(null)
   const [origin, setOrigin] = useState('')
   useEffect(() => setOrigin(window.location.origin), [])
-  const link = `${origin}/aluno?rats=${group.code}`
+  const link = `${origin}/aluno?${inviteParams[0]}=${group.code}`
   const message = `Entre no ${group.name} no app da Elevn: ${link} (código ${group.code})`
   const copy = async (what: 'codigo' | 'link') => {
     try {

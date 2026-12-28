@@ -14,6 +14,7 @@ import { Icon } from '../ui/icons'
 import { teamMember } from '@/lib/demo-team'
 import { SenderAvatar } from '../team/SenderAvatar'
 import { DailyActivity } from './DailyActivity'
+import { DayMark } from './DayMark'
 import { currentMeal, dayKcal } from './DietTab'
 import { useStudentApp } from './StudentApp'
 import {
@@ -115,8 +116,17 @@ const homeSlogans = [
 ]
 
 export function HomeTab() {
-  const { push, setTab, session, lastFinished, notifications, startSession, eatenMeals, avatar } =
-    useStudentApp()
+  const {
+    push,
+    setTab,
+    session,
+    lastFinished,
+    notifications,
+    startSession,
+    eatenMeals,
+    avatar,
+    habitsOn,
+  } = useStudentApp()
   const today = new Date()
   const doneToday = lastFinished !== null
   const trained = trainedDaysThisMonth(today)
@@ -137,7 +147,7 @@ export function HomeTab() {
     const isToday = date.toDateString() === today.toDateString()
     const future = date > today && !isToday
     const done = (sameMonth && !future && trained[date.getDate() - 1]) || (isToday && doneToday)
-    return { date, isToday, future, done }
+    return { date, isToday, future, done: Boolean(done), habits: habitsOn(date) }
   })
   const weekDone = week.filter((day) => day.done).length
   const adherence = weeklyAdherence(weekDone, today)
@@ -216,14 +226,14 @@ export function HomeTab() {
         <button
           type="button"
           onClick={() => push({ name: 'calendar' })}
-          aria-label={`Sua semana: ${weekDone} treinos. Abrir calendário`}
+          aria-label={`Sua semana: ${weekDone} ${weekDone === 1 ? 'treino' : 'treinos'}. Abrir calendário`}
           className="mx-5 block w-[calc(100%-40px)] text-left"
         >
-          <Card className="px-4 pt-3.5 pb-4 transition-colors active:bg-[var(--app-card-2)]">
+          <Card className="px-4 pt-3.5 pb-7 transition-colors active:bg-[var(--app-card-2)]">
             <div className="flex items-center justify-between">
               <p className="text-sm text-white/60">
-                <strong className="font-semibold text-white">{weekDone}</strong> treinos nesta
-                semana
+                <strong className="font-semibold text-white">{weekDone}</strong>{' '}
+                {weekDone === 1 ? 'treino' : 'treinos'} nesta semana
               </p>
               <Chip tone={streak ? 'gold' : 'muted'}>
                 🔥 {streak} {streak === 1 ? 'semana' : 'semanas'}
@@ -240,20 +250,14 @@ export function HomeTab() {
                   >
                     {weekdays[index]}
                   </span>
-                  <span
-                    className={cx(
-                      'grid aspect-square w-full max-w-9 place-items-center rounded-full text-[13px] font-semibold tabular-nums',
-                      day.done
-                        ? 'bg-[var(--app-gold)] text-[var(--app-on-gold)]'
-                        : day.isToday
-                          ? 'text-white ring-2 ring-[var(--app-gold)] ring-inset'
-                          : day.future
-                            ? 'text-white/25'
-                            : 'bg-white/[0.05] text-white/55',
-                    )}
-                  >
-                    {day.done ? <ElevnMark className="w-[60%]" /> : day.date.getDate()}
-                  </span>
+                  <DayMark
+                    day={day.date.getDate()}
+                    trained={day.done}
+                    habits={day.habits}
+                    isToday={day.isToday}
+                    future={day.future}
+                    className="aspect-square w-full max-w-9 text-[13px]"
+                  />
                 </li>
               ))}
             </ol>

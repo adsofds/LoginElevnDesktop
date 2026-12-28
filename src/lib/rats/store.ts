@@ -16,7 +16,7 @@ import {
 import { seedRats, teamAccount } from './seed'
 
 /**
- * Elevn Rats prototype store: one state shared by the panel and the student app, kept in
+ * Elevn Club prototype store: one state shared by the panel and the student app, kept in
  * this browser (localStorage) and synced between tabs. Swap `read`/`write` for the API
  * when the backend exists; the screens only use the hook and the actions below.
  */
@@ -32,7 +32,9 @@ let state: RatsState | null = null
 
 function read(): RatsState {
   try {
-    const saved = JSON.parse(window.localStorage.getItem(KEY) ?? 'null')
+    // The demo club was called "Clube Elevn" before the feature took the name Elevn Club.
+    const raw = window.localStorage.getItem(KEY)?.replaceAll('Clube Elevn', 'Clube da Semana')
+    const saved = JSON.parse(raw ?? 'null')
     if (
       Array.isArray(saved?.groups) &&
       Array.isArray(saved.checkins) &&

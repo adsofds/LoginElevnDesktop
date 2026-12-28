@@ -70,7 +70,7 @@ type Page = { type: 'checkin' | 'aluno'; id: string }
 const compete = (group: RatsGroup) => group.members.filter((item) => item.role !== 'admin').length
 
 /**
- * Elevn Rats page of the panel: groups on the left, the chosen group on the right. The
+ * Elevn Club page of the panel: groups on the left, the chosen group on the right. The
  * group, the tab and the creation flow live in the URL (?grupo=, ?aba=, ?novo=grupo).
  */
 export default function RatsAdmin() {
@@ -119,7 +119,7 @@ export default function RatsAdmin() {
     <section>
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[32px] leading-[38px] font-semibold tracking-[-0.02em] text-ink">
-          Elevn Rats
+          Elevn Club
         </h1>
         <Button variant="primary" onClick={() => setCreating(true)}>
           <Icon name="plus" className="size-4" /> Novo grupo

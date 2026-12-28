@@ -32,10 +32,10 @@ export const createActions = [
   },
   {
     id: 'grupo-rats',
-    label: 'Grupo do Elevn Rats',
+    label: 'Grupo do Elevn Club',
     description: 'Desafio ou clube com ranking',
     icon: 'trophy',
-    href: panelHref('/elevn-rats', { novo: 'grupo' }),
+    href: panelHref('/elevn-club', { novo: 'grupo' }),
   },
 ] as const
 

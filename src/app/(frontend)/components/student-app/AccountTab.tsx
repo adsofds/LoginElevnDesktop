@@ -38,8 +38,8 @@ function openCoachWhatsApp(text: string) {
 }
 
 const themeOptions = [
-  { id: 'dark', label: 'Escuro', icon: 'moon' },
   { id: 'light', label: 'Claro', icon: 'sun' },
+  { id: 'dark', label: 'Escuro', icon: 'moon' },
   { id: 'system', label: 'Automático', icon: 'phone' },
 ] as const
 
