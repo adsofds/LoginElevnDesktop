@@ -8,6 +8,7 @@ import {
   type RatsMessage,
   type RatsPerson,
 } from './model'
+import type { ClubTag, TaggedPerson } from './tags'
 
 /** Demo data for Elevn Club, relative to today. */
 
@@ -59,6 +60,29 @@ const templates: Omit<Seed, 'who' | 'ago' | 'time'>[] = [
   { title: 'Bike antes do trabalho', photo: run, minutes: 30, km: 11 },
   { title: 'Peito e tríceps', photo: gym, minutes: 52 },
 ]
+
+export function seedTags(): { tags: ClubTag[]; tagged: Record<string, TaggedPerson> } {
+  const holder = (id: string, tags: string[]): [string, TaggedPerson] => {
+    const { name, avatar } = person(id)
+    return [`student-${id}`, { name, avatar, tags }]
+  }
+  return {
+    tags: [
+      {
+        id: 'tag-primeiro-desafio',
+        name: 'Ganhador do Primeiro Desafio',
+        color: 'dourado',
+        icon: 'trophy',
+      },
+      { id: 'tag-aulao', name: 'Aulão de Verão', color: 'azul', icon: 'calendar' },
+      { id: 'tag-destaque', name: 'Destaque do Mês', color: 'roxo', icon: 'star' },
+    ],
+    tagged: Object.fromEntries([
+      holder('camila', ['tag-primeiro-desafio', 'tag-aulao']),
+      holder('juliana', ['tag-aulao']),
+    ]),
+  }
+}
 
 /** Which of the last days each student trained (0 = today). */
 const attendance: Record<string, number[]> = {
@@ -328,5 +352,5 @@ export function seedRats() {
     message('m5', 'clube-elevn', person('camila'), 'Alguém corre no sábado cedo?', at(1, '18:42')),
   ]
 
-  return { groups, checkins, messages }
+  return { groups, checkins, messages, ...seedTags() }
 }

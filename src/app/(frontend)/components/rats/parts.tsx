@@ -49,6 +49,7 @@ import {
 } from '@/lib/rats/store'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
+import { PersonTags } from './PersonTags'
 
 /*
  * Pieces of Elevn Club used by the student app and by the panel. Colors come from the
@@ -378,6 +379,7 @@ export function CheckinList({
                           )}
                           <span className="shrink-0 tabular-nums">{formatTime(item.at)}</span>
                         </span>
+                        {showAuthor && <PersonTags personId={item.memberId} className="my-1" />}
                         {item.place && (
                           <span className="mt-0.5 flex items-center gap-1 text-sm text-white/70">
                             <Icon name="pin" className="size-4 shrink-0" />
@@ -484,6 +486,7 @@ export function CheckinDetail({
           <RatsAvatar person={author} />
           <span className="text-sm">
             <span className="block font-semibold">{author.name}</span>
+            <PersonTags personId={checkin.memberId} max={3} className="my-1" />
             <span className="block text-white/70">
               {dayTitle(checkin.date)}, postado às {formatTime(checkin.at)}
             </span>
@@ -607,6 +610,7 @@ export function CheckinDetail({
                     <strong className="font-semibold">{comment.name}</strong>{' '}
                     <span className="text-white/70">{formatTime(comment.at)}</span>
                   </p>
+                  <PersonTags personId={comment.memberId} className="my-0.5" />
                   <p>{comment.text}</p>
                 </div>
                 {(canModerate || comment.memberId === viewer.id) && (
@@ -888,6 +892,7 @@ function RankLine({
           {row.member.name}
           {mine && ' (você)'}
         </span>
+        <PersonTags personId={row.member.id} className="my-0.5" />
         <span className="block truncate text-white/70">
           {row.score > 0 && prize
             ? prize
@@ -962,7 +967,10 @@ function TeamList({
                       )}
                     >
                       <RatsAvatar person={row.member} className="size-8 text-xs" />
-                      <span className="min-w-0 flex-1 truncate">{row.member.name}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{row.member.name}</span>
+                        <PersonTags personId={row.member.id} />
+                      </span>
                       <span className="tabular-nums">{formatScore(group.scoring, row.score)}</span>
                     </button>
                     {canManage && (
@@ -1067,12 +1075,15 @@ export function MemberProfile({
   checkins,
   credited,
   onOpen,
+  tags,
 }: {
   group: RatsGroup
   member: RatsMember
   checkins: RatsCheckin[]
   credited: Map<string, number>
   onOpen: (id: string) => void
+  /** The panel replaces the read-only tags with the editor. */
+  tags?: ReactNode
 }) {
   const [offset, setOffset] = useState(0)
   const today = dayKey()
@@ -1094,8 +1105,10 @@ export function MemberProfile({
         <div className="min-w-0">
           <h2 className="text-xl font-bold [overflow-wrap:anywhere]">{member.name}</h2>
           <p className="text-sm text-white/70">No grupo desde {formatDay(member.joinedOn)}</p>
+          {!tags && <PersonTags personId={member.id} max={Infinity} className="mt-1.5" />}
         </div>
       </header>
+      {tags}
       <dl
         className={cx(
           panelClass,
@@ -1243,7 +1256,12 @@ export function ChatView({
                           : 'bg-[var(--app-card)] ring-1 ring-[var(--app-card-ring)] ring-inset',
                       )}
                     >
-                      {!mine && <p className="font-semibold">{item.name}</p>}
+                      {!mine && (
+                        <>
+                          <p className="font-semibold">{item.name}</p>
+                          <PersonTags personId={item.memberId} className="mt-0.5 mb-1" />
+                        </>
+                      )}
                       <p className="whitespace-pre-wrap">{item.text}</p>
                       <p
                         className={cx(

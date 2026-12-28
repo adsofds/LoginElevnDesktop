@@ -13,7 +13,8 @@ import {
   type RatsMessage,
   type RatsPerson,
 } from './model'
-import { seedRats, teamAccount } from './seed'
+import { seedRats, seedTags, teamAccount } from './seed'
+import type { ClubTag, TagDraft, TaggedPerson } from './tags'
 
 /**
  * Elevn Club prototype store: one state shared by the panel and the student app, kept in
@@ -24,6 +25,9 @@ export type RatsState = {
   groups: RatsGroup[]
   checkins: RatsCheckin[]
   messages: RatsMessage[]
+  tags: ClubTag[]
+  /** Tags of each person, by person id. */
+  tagged: Record<string, TaggedPerson>
 }
 
 const KEY = 'elevn-rats-v2'
@@ -40,7 +44,8 @@ function read(): RatsState {
       Array.isArray(saved.checkins) &&
       Array.isArray(saved.messages)
     )
-      return saved
+      // States saved before the tags existed start with the demo ones.
+      return { ...seedTags(), ...saved }
   } catch {
     /* storage unavailable or damaged: start from the demo data */
   }
@@ -247,6 +252,7 @@ export const saveGroup = (id: string, draft: GroupDraft) =>
 
 export const deleteGroup = (id: string) =>
   update((current) => ({
+    ...current,
     groups: current.groups.filter((item) => item.id !== id),
     checkins: current.checkins.filter((item) => item.groupId !== id),
     messages: current.messages.filter((item) => item.groupId !== id),
@@ -317,5 +323,44 @@ export const removeCheckin = (id: string, reason: string) =>
   patchCheckin(id, (item) => ({ ...item, removed: { reason, at: now() } }))
 export const restoreCheckin = (id: string) =>
   patchCheckin(id, ({ removed: _removed, ...item }) => item)
+
+/** Creates a tag, or changes the one with `id` everywhere it appears. */
+export const saveTag = (draft: TagDraft, id?: string) =>
+  update((current) => ({
+    ...current,
+    tags: id
+      ? current.tags.map((tag) => (tag.id === id ? { ...draft, id } : tag))
+      : [...current.tags, { ...draft, id: crypto.randomUUID() }],
+  }))
+
+/** Deletes the tag and takes it off everyone. */
+export const deleteTag = (id: string) =>
+  update((current) => ({
+    ...current,
+    tags: current.tags.filter((tag) => tag.id !== id),
+    tagged: Object.fromEntries(
+      Object.entries(current.tagged).map(([personId, person]) => [
+        personId,
+        { ...person, tags: person.tags.filter((item) => item !== id) },
+      ]),
+    ),
+  }))
+
+/** Gives the tag to the person, or takes it back. The tag itself stays. */
+export const toggleTag = (person: RatsPerson, tagId: string) =>
+  update((current) => {
+    const tags = current.tagged[person.id]?.tags ?? []
+    return {
+      ...current,
+      tagged: {
+        ...current.tagged,
+        [person.id]: {
+          name: person.name,
+          avatar: person.avatar,
+          tags: tags.includes(tagId) ? tags.filter((id) => id !== tagId) : [tagId, ...tags],
+        },
+      },
+    }
+  })
 
 export const resetRats = () => update(() => seedRats())

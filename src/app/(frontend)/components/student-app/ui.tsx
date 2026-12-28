@@ -24,6 +24,8 @@ export type AppThemePref = AppThemeMode | 'system'
 export const appThemes: Record<AppThemeMode, React.CSSProperties> = {
   dark: {
     colorScheme: 'dark',
+    /** Elevn Club tags mix their color with this (the panel's ink by default). */
+    '--tag-ink': '#ffffff',
     '--app-bg': '#0b0a12',
     '--app-card': '#16141e',
     '--app-card-2': '#1f1c2a',

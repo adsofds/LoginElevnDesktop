@@ -26,6 +26,7 @@ import { FaceCheckin } from './students/FaceCheckin'
 import { CheckinsBoard } from './students/CheckinsBoard'
 import { RevokeAccessDialog } from './students/RevokeAccessDialog'
 import { faceThemes, formatKg, weightLabel, type LiveClinAnswers } from './students/liveclin'
+import { PersonTagEditor } from './rats/PersonTagEditor'
 import { FichaSection } from './students/FichaSection'
 import { WhatsAppGlyph, whatsappUrl } from './dashboard/AttentionActions'
 import { downloadComparison, exportTemplates } from './students/photoExport'
@@ -3907,6 +3908,20 @@ export default function StudentsWorkspace({
             </header>
 
             <div className="ficha-stack">
+              <section
+                aria-label="Tags do Elevn Club"
+                className="flex flex-wrap items-center gap-x-3 gap-y-2"
+              >
+                <h3 className="text-sm font-semibold text-ink">Tags do Elevn Club</h3>
+                <PersonTagEditor
+                  key={modalStudent.id}
+                  person={{
+                    id: modalStudent.id,
+                    name: modalStudent.name,
+                    avatar: modalStudent.avatar,
+                  }}
+                />
+              </section>
               <section className="student-modal-highlights">
                 <div>
                   <span>ÚLTIMA ATIVIDADE DE TREINO (MFIT)</span>

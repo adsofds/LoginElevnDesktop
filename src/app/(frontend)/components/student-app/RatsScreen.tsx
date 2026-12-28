@@ -37,6 +37,7 @@ import {
   RemoveCheckin,
   ScoreStrip,
 } from '../rats/parts'
+import { PersonTags } from '../rats/PersonTags'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/icons'
 import { RatsCheckinForm } from './RatsCheckinForm'
@@ -702,7 +703,10 @@ function Details({
                 )}
               >
                 <RatsAvatar person={item} />
-                <span className="flex-1 font-medium">{item.name}</span>
+                <span className="min-w-0 flex-1 py-1.5 font-medium">
+                  <span className="block truncate">{item.name}</span>
+                  <PersonTags personId={item.id} />
+                </span>
                 {item.role !== 'aluno' && (
                   <span className="text-white/70">
                     {item.role === 'admin' ? 'Admin' : 'Moderador'}
